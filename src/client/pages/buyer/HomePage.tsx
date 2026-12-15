@@ -143,10 +143,10 @@ export function HomePage() {
   const activeBanner = banners[bannerIdx % Math.max(1, banners.length)];
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-[100dvh] flex flex-col pb-20 md:pb-0 overflow-x-hidden">
       <ShopeeHeader searchQuery={q} onSearch={handleSearch} />
 
-      <main className="max-w-7xl w-full mx-auto px-3 py-4 space-y-5 flex-1">
+      <main className="max-w-7xl w-full mx-auto px-2.5 sm:px-3 py-3 sm:py-4 space-y-4 sm:space-y-5 flex-1">
         {/* Banner Slider */}
         {activeBanner && (
           <section className="relative rounded-md overflow-hidden shadow-sm bg-gray-900 h-44 sm:h-64 md:h-72">
@@ -280,27 +280,27 @@ export function HomePage() {
           </section>
         )}
 
-        {/* Categories Grid */}
+        {/* Categories Grid: 2-row horizontal snap on Mobile, 9-column grid on Desktop */}
         <section className="bg-white rounded-sm shadow-xs p-3 sm:p-4">
-          <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
+          <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2.5">
             Danh Mục Ngành Hàng
           </div>
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+          <div className="grid grid-rows-2 grid-flow-col auto-cols-[24%] sm:auto-cols-[16%] md:grid-rows-1 md:grid-flow-row md:grid-cols-9 gap-2 overflow-x-auto scrollbar-none snap-x">
             <button
               onClick={() => {
                 setCategoryId(0);
                 setPage(1);
               }}
-              className={`flex flex-col items-center p-2 rounded border transition cursor-pointer ${
+              className={`snap-start flex flex-col items-center p-2 rounded border transition cursor-pointer ${
                 categoryId === 0
                   ? 'border-[#ee4d2d] bg-orange-50'
                   : 'border-gray-100 hover:border-gray-300'
               }`}
             >
-              <div className="w-11 h-11 rounded-full bg-orange-100 flex items-center justify-center mb-1.5">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-orange-100 flex items-center justify-center mb-1">
                 <ShoppingBag className="w-5 h-5 text-[#ee4d2d]" />
               </div>
-              <span className="text-[11px] text-center font-medium leading-tight">Tất cả</span>
+              <span className="text-[11px] text-center font-medium leading-tight line-clamp-2">Tất cả</span>
             </button>
             {categories.map((cat) => (
               <button
@@ -309,16 +309,16 @@ export function HomePage() {
                   setCategoryId(cat.id);
                   setPage(1);
                 }}
-                className={`flex flex-col items-center p-2 rounded border transition cursor-pointer ${
+                className={`snap-start flex flex-col items-center p-2 rounded border transition cursor-pointer ${
                   categoryId === cat.id
                     ? 'border-[#ee4d2d] bg-orange-50'
                     : 'border-gray-100 hover:border-gray-300'
                 }`}
               >
-                <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center mb-1.5">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gray-100 flex items-center justify-center mb-1">
                   {ICON_MAP[cat.icon] || <ShoppingBag className="w-5 h-5 text-[#ee4d2d]" />}
                 </div>
-                <span className="text-[11px] text-center font-medium leading-tight">
+                <span className="text-[11px] text-center font-medium leading-tight line-clamp-2">
                   {cat.name}
                 </span>
               </button>
@@ -326,15 +326,15 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* Flash Sale Section */}
+        {/* Flash Sale Section: Horizontal snap swipe on Mobile, 6-col grid on Desktop */}
         {flashSales.length > 0 && !q && !categoryId && (
           <section className="bg-white rounded-sm shadow-xs p-3 sm:p-4">
             <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <span className="text-[#ee4d2d] font-black text-lg flex items-center gap-1 italic">
-                  <Zap className="w-5 h-5 fill-[#ee4d2d]" /> FLASH SALE ĐỊA PHƯƠNG
+              <div className="flex items-center gap-2 sm:gap-3">
+                <span className="text-[#ee4d2d] font-black text-sm sm:text-lg flex items-center gap-1 italic">
+                  <Zap className="w-4 h-4 sm:w-5 sm:h-5 fill-[#ee4d2d]" /> FLASH SALE ĐỊA PHƯƠNG
                 </span>
-                <div className="flex items-center gap-1 text-xs font-bold">
+                <div className="flex items-center gap-1 text-[11px] sm:text-xs font-bold">
                   <span className="bg-gray-900 text-white px-1.5 py-0.5 rounded">
                     {String(countdown.h).padStart(2, '0')}
                   </span>
@@ -349,12 +349,12 @@ export function HomePage() {
                 </div>
               </div>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
+            <div className="flex overflow-x-auto scrollbar-none snap-x gap-2.5 md:grid md:grid-cols-6">
               {flashSales.slice(0, 6).map((item) => (
                 <Link
                   key={item.id}
                   to={`/product/${item.id}`}
-                  className="border border-gray-100 hover:border-[#ee4d2d] rounded-sm overflow-hidden transition group"
+                  className="w-[42%] sm:w-[28%] md:w-auto shrink-0 snap-start border border-gray-100 hover:border-[#ee4d2d] rounded-sm overflow-hidden transition group"
                 >
                   <div className="aspect-square bg-gray-100 relative">
                     <img
@@ -443,7 +443,7 @@ export function HomePage() {
               Chưa có sản phẩm phù hợp tại khu vực này. Hãy thử chọn "Xem toàn quốc" hoặc từ khóa khác.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
               {products.map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}

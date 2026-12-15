@@ -11,7 +11,6 @@ import {
   MessageCircle,
   Package,
   ChevronDown,
-  X,
   Bell,
   Newspaper,
   Bike,
@@ -26,6 +25,8 @@ import { useCart } from '../context/CartContext';
 import { useChat } from '../context/ChatContext';
 import { apiFetch } from '../lib/api';
 import { formatTime } from '../lib/format';
+import { ResponsiveModal } from './ResponsiveModal';
+import { MobileBottomBar } from './MobileBottomBar';
 
 const QUICK_KEYWORDS = ['Gạo ST25', 'Sữa tươi TH', 'Nước mắm', 'Mì Hảo Hảo', 'Dầu ăn', 'Nước giặt'];
 
@@ -77,13 +78,15 @@ export function ShopeeHeader({
   const filteredDistricts = districts.filter((d) => !tmpP || d.provinceId === tmpP);
   const filteredWards = wards.filter((w) => !tmpD || w.districtId === tmpD);
 
+  const shortLocation =
+    wards.find((w) => w.id === wardId)?.name ||
+    districts.find((d) => d.id === districtId)?.name ||
+    'Toàn quốc';
+
   const handleSubmitSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (onSearch) {
-      onSearch(q);
-    } else {
-      navigate(`/?q=${encodeURIComponent(q)}`);
-    }
+    if (onSearch) onSearch(q);
+    else navigate(`/?q=${encodeURIComponent(q)}`);
   };
 
   const applyLocation = () => {
@@ -91,25 +94,25 @@ export function ShopeeHeader({
     setShowLocModal(false);
   };
 
+  const openLocationPicker = () => {
+    setTmpP(provinceId);
+    setTmpD(districtId);
+    setTmpW(wardId);
+    setShowLocModal(true);
+  };
+
   return (
     <>
-      <header className="shopee-gradient text-white sticky top-0 z-40 shadow-md">
-        {/* Top utility bar */}
-        <div className="max-w-7xl mx-auto px-3 py-1.5 flex flex-wrap items-center justify-between text-xs gap-2 border-b border-white/15">
+      <header className="shopee-gradient text-white sticky top-0 z-40 shadow-md pt-safe">
+        {/* Desktop & Tablet (>= 768px) Top Utility Bar */}
+        <div className="hidden md:flex max-w-7xl mx-auto px-3 py-1.5 items-center justify-between text-xs gap-2 border-b border-white/15">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => {
-                setTmpP(provinceId);
-                setTmpD(districtId);
-                setTmpW(wardId);
-                setShowLocModal(true);
-              }}
+              onClick={openLocationPicker}
               className="flex items-center gap-1 bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-full transition cursor-pointer"
             >
               <MapPin className="w-3.5 h-3.5 text-yellow-200" />
-              <span className="font-medium truncate max-w-[200px] sm:max-w-[320px]">
-                Khu vực: {locationLabel}
-              </span>
+              <span className="font-medium truncate max-w-[260px]">Khu vực: {locationLabel}</span>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
             <Link to="/services" className="inline-flex items-center gap-1 hover:underline font-bold text-yellow-200">
@@ -118,16 +121,16 @@ export function ShopeeHeader({
             <Link to="/community" className="inline-flex items-center gap-1 hover:underline font-medium">
               <Newspaper className="w-3.5 h-3.5 text-yellow-200" /> Chợ Quê
             </Link>
+            <Link to="/seller" className="inline-flex items-center gap-1 hover:underline">
+              <Store className="w-3.5 h-3.5" /> Kênh Đại Lý
+            </Link>
             {user?.role === 'SUB_ADMIN' && (
               <Link to="/partner" className="inline-flex items-center gap-1 bg-indigo-500 text-white font-semibold px-2 py-0.5 rounded">
                 <Users className="w-3.5 h-3.5" /> Trưởng Trạm
               </Link>
             )}
-            <Link to="/seller" className="hidden md:inline-flex items-center gap-1 hover:underline">
-              <Store className="w-3.5 h-3.5" /> Kênh Đại Lý
-            </Link>
             {(user?.role === 'VENDOR' || user?.role === 'ADMIN') && (
-              <Link to="/b2b-wholesale" className="hidden md:inline-flex items-center gap-1 hover:underline text-yellow-200 font-semibold">
+              <Link to="/b2b-wholesale" className="inline-flex items-center gap-1 hover:underline text-yellow-200 font-semibold">
                 <Boxes className="w-3.5 h-3.5" /> Chợ Sỉ B2B
               </Link>
             )}
@@ -146,7 +149,7 @@ export function ShopeeHeader({
           <div className="flex items-center gap-3 relative">
             {user ? (
               <>
-                <span className="hidden sm:inline-flex items-center gap-1 bg-white/15 px-2 py-0.5 rounded-full text-yellow-200 font-bold">
+                <span className="inline-flex items-center gap-1 bg-white/15 px-2 py-0.5 rounded-full text-yellow-200 font-bold">
                   <Coins className="w-3.5 h-3.5" /> {(user.loyaltyPoints || 0).toLocaleString('vi-VN')} Xu
                 </span>
                 <button
@@ -170,7 +173,7 @@ export function ShopeeHeader({
                 {showNotif && (
                   <div className="absolute right-0 top-7 w-80 bg-white text-gray-900 rounded-lg shadow-2xl border z-50 overflow-hidden">
                     <div className="px-3 py-2 bg-orange-50 border-b font-bold text-xs text-[#ee4d2d] flex justify-between">
-                      <span>Thông báo & Tin đẩy toàn Xã</span>
+                      <span>Thông báo &amp; Tin đẩy toàn Xã</span>
                       <button onClick={() => setShowNotif(false)} className="cursor-pointer">✕</button>
                     </div>
                     <div className="max-h-72 overflow-y-auto divide-y">
@@ -193,18 +196,13 @@ export function ShopeeHeader({
                     </div>
                   </div>
                 )}
-                <button
-                  onClick={openChat}
-                  className="inline-flex items-center gap-1 hover:underline cursor-pointer"
-                >
+                <button onClick={openChat} className="inline-flex items-center gap-1 hover:underline cursor-pointer">
                   <MessageCircle className="w-3.5 h-3.5" /> Chat
                 </button>
                 <Link to="/orders" className="inline-flex items-center gap-1 hover:underline">
                   <Package className="w-3.5 h-3.5" /> Đơn mua
                 </Link>
-                <span className="hidden sm:inline font-medium text-yellow-100">
-                  {user.fullName}
-                </span>
+                <span className="font-medium text-yellow-100 max-w-[130px] truncate">{user.fullName}</span>
                 <button
                   onClick={async () => {
                     await logout();
@@ -226,40 +224,53 @@ export function ShopeeHeader({
           </div>
         </div>
 
-        {/* Main Header Row */}
-        <div className="max-w-7xl mx-auto px-3 py-3 flex items-center gap-3 sm:gap-6">
-          <Link to="/" className="flex items-center gap-2 shrink-0">
+        {/* Main Header Row (Compact Shopee App Bar on Mobile, Spacious on Desktop) */}
+        <div className="max-w-7xl mx-auto px-2.5 md:px-3 py-2 md:py-3 flex items-center gap-2 md:gap-5">
+          {/* Desktop Logo */}
+          <Link to="/" className="hidden md:flex items-center gap-2 shrink-0">
             <div className="w-9 h-9 rounded-lg bg-white text-[#ee4d2d] flex items-center justify-center font-black text-xl shadow">
               S
             </div>
-            <div className="hidden sm:block leading-tight">
+            <div className="leading-tight">
               <div className="font-black text-lg tracking-tight">CHỢ XÃ</div>
               <div className="text-[10px] text-white/90">Shopee Địa Phương</div>
             </div>
           </Link>
 
+          {/* Mobile Compact Location Pill */}
+          <button
+            type="button"
+            onClick={openLocationPicker}
+            className="md:hidden shrink-0 min-h-[40px] bg-white/20 hover:bg-white/30 px-2.5 py-1.5 rounded-full flex items-center gap-1 text-[11px] font-bold max-w-[116px] cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5 text-yellow-200 shrink-0" />
+            <span className="truncate">{shortLocation}</span>
+            <ChevronDown className="w-3 h-3 shrink-0" />
+          </button>
+
           {/* Smart Search Bar */}
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <form
               onSubmit={handleSubmitSearch}
-              className="flex bg-white rounded-sm p-1 shadow-sm"
+              className="flex items-center bg-white rounded-md md:rounded-sm p-0.5 md:p-1 shadow-sm"
             >
               <input
                 type="text"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Tìm gạo, sữa, nước mắm, đồ tạp hóa gần nhà bạn..."
-                className="flex-1 px-3 py-1.5 text-sm text-gray-800 outline-none"
+                placeholder="Tìm gạo, sữa, tạp hóa..."
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-sm text-gray-800 outline-none bg-transparent"
               />
               <button
                 type="submit"
-                className="bg-[#ee4d2d] hover:bg-[#d73211] text-white px-4 sm:px-6 py-1.5 rounded-sm flex items-center gap-1 text-sm font-medium cursor-pointer"
+                className="min-h-[38px] min-w-[40px] bg-[#ee4d2d] hover:bg-[#d73211] text-white px-3 md:px-5 rounded-sm flex items-center justify-center gap-1 text-sm font-medium cursor-pointer shrink-0"
+                aria-label="Tìm kiếm"
               >
                 <Search className="w-4 h-4" />
-                <span className="hidden sm:inline">Tìm</span>
+                <span className="hidden md:inline">Tìm</span>
               </button>
             </form>
-            <div className="hidden md:flex items-center gap-3 mt-1.5 text-[11px] text-white/90 overflow-x-auto no-scrollbar">
+            <div className="hidden md:flex items-center gap-3 mt-1.5 text-[11px] text-white/90 overflow-x-auto scrollbar-none">
               {QUICK_KEYWORDS.map((kw) => (
                 <button
                   key={kw}
@@ -280,12 +291,12 @@ export function ShopeeHeader({
           {/* Cart Button */}
           <Link
             to="/cart"
-            className="relative p-2 hover:bg-white/15 rounded-lg transition shrink-0"
+            className="relative min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-white/15 rounded-lg transition shrink-0"
             title="Giỏ hàng"
           >
             <ShoppingCart className="w-6 h-6" />
             {totalItems > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 bg-white text-[#ee4d2d] text-[11px] font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center shadow">
+              <span className="absolute top-0.5 right-0.5 bg-white text-[#ee4d2d] text-[10px] font-black min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shadow">
                 {totalItems}
               </span>
             )}
@@ -293,104 +304,105 @@ export function ShopeeHeader({
         </div>
       </header>
 
-      {/* 3-Level Administrative Location Picker Modal */}
-      {showLocModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5">
-            <div className="flex items-center justify-between pb-3 border-b">
-              <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-[#ee4d2d]" />
-                Chọn Khu Vực Mua Sắm (3 Cấp)
-              </h3>
-              <button onClick={() => setShowLocModal(false)} className="text-gray-400 hover:text-gray-700 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-xs text-gray-500 mt-2 mb-4">
-              Hệ thống sẽ ưu tiên hiển thị đại lý & sản phẩm ngay tại Xã/Phường và Quận/Huyện của bạn để giao nhanh 15–30 phút.
-            </p>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  1. Tỉnh / Thành phố
-                </label>
-                <select
-                  value={tmpP ?? ''}
-                  onChange={(e) => {
-                    const val = e.target.value ? Number(e.target.value) : null;
-                    setTmpP(val);
-                    setTmpD(null);
-                    setTmpW(null);
-                  }}
-                  className="w-full border rounded px-3 py-2 text-sm"
-                >
-                  <option value="">-- Tất cả Tỉnh/Thành --</option>
-                  {provinces.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  2. Quận / Huyện
-                </label>
-                <select
-                  value={tmpD ?? ''}
-                  onChange={(e) => {
-                    const val = e.target.value ? Number(e.target.value) : null;
-                    setTmpD(val);
-                    setTmpW(null);
-                  }}
-                  className="w-full border rounded px-3 py-2 text-sm"
-                >
-                  <option value="">-- Tất cả Quận/Huyện --</option>
-                  {filteredDistricts.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  3. Xã / Phường / Thị trấn
-                </label>
-                <select
-                  value={tmpW ?? ''}
-                  onChange={(e) => setTmpW(e.target.value ? Number(e.target.value) : null)}
-                  className="w-full border rounded px-3 py-2 text-sm"
-                >
-                  <option value="">-- Tất cả Xã/Phường --</option>
-                  {filteredWards.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 mt-5 pt-3 border-t">
-              <button
-                onClick={() => {
-                  setLocation({ provinceId: null, districtId: null, wardId: null });
-                  setShowLocModal(false);
-                }}
-                className="px-3 py-2 text-xs text-gray-600 hover:bg-gray-100 rounded cursor-pointer"
-              >
-                Xem toàn quốc
-              </button>
-              <button
-                onClick={applyLocation}
-                className="px-5 py-2 text-sm font-semibold bg-[#ee4d2d] text-white rounded hover:bg-[#d73211] cursor-pointer"
-              >
-                Áp dụng khu vực
-              </button>
-            </div>
+      {/* 3-Level Administrative Location Picker (Bottom Sheet on Mobile, Modal on Desktop) */}
+      <ResponsiveModal
+        open={showLocModal}
+        onClose={() => setShowLocModal(false)}
+        title={
+          <span className="flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-[#ee4d2d]" /> Chọn Khu Vực Mua Sắm (3 Cấp)
+          </span>
+        }
+        maxWidthClass="md:max-w-md"
+      >
+        <p className="text-xs text-gray-500 mb-4">
+          Ưu tiên hiển thị đại lý &amp; sản phẩm ngay tại Xã/Phường của bạn để giao nhanh 15–30 phút.
+        </p>
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              1. Tỉnh / Thành phố
+            </label>
+            <select
+              value={tmpP ?? ''}
+              onChange={(e) => {
+                const val = e.target.value ? Number(e.target.value) : null;
+                setTmpP(val);
+                setTmpD(null);
+                setTmpW(null);
+              }}
+              className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-sm bg-white"
+            >
+              <option value="">-- Tất cả Tỉnh/Thành --</option>
+              {provinces.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              2. Quận / Huyện
+            </label>
+            <select
+              value={tmpD ?? ''}
+              onChange={(e) => {
+                const val = e.target.value ? Number(e.target.value) : null;
+                setTmpD(val);
+                setTmpW(null);
+              }}
+              className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-sm bg-white"
+            >
+              <option value="">-- Tất cả Quận/Huyện --</option>
+              {filteredDistricts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              3. Xã / Phường / Thị trấn
+            </label>
+            <select
+              value={tmpW ?? ''}
+              onChange={(e) => setTmpW(e.target.value ? Number(e.target.value) : null)}
+              className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-sm bg-white"
+            >
+              <option value="">-- Tất cả Xã/Phường --</option>
+              {filteredWards.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
-      )}
+        <div className="flex justify-end gap-2 mt-5 pt-3 border-t">
+          <button
+            type="button"
+            onClick={() => {
+              setLocation({ provinceId: null, districtId: null, wardId: null });
+              setShowLocModal(false);
+            }}
+            className="min-h-[44px] px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
+          >
+            Xem toàn quốc
+          </button>
+          <button
+            type="button"
+            onClick={applyLocation}
+            className="min-h-[44px] px-5 py-2 text-sm font-bold bg-[#ee4d2d] text-white rounded-lg hover:bg-[#d73211] cursor-pointer"
+          >
+            Áp dụng khu vực
+          </button>
+        </div>
+      </ResponsiveModal>
+
+      {/* Shopee Mobile 5-Tab Bottom Navigation Bar (< 768px) */}
+      <MobileBottomBar />
     </>
   );
 }

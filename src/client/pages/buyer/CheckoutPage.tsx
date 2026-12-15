@@ -151,9 +151,9 @@ export function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen pb-12">
+    <div className="min-h-[100dvh] pb-32 md:pb-12 overflow-x-hidden">
       <ShopeeHeader />
-      <main className="max-w-5xl mx-auto px-3 py-5">
+      <main className="max-w-5xl mx-auto px-2.5 sm:px-3 py-4 sm:py-5">
         <form onSubmit={handleCheckout} className="space-y-4">
           {/* 3-level Address */}
           <div className="bg-white rounded-sm shadow-xs p-5 border-t-4 border-[#ee4d2d]">

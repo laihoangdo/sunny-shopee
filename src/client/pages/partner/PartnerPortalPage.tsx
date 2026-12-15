@@ -15,6 +15,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useLocationArea } from '../../context/LocationContext';
 import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
+import { ResponsiveDataList } from '../../components/ResponsiveDataList';
+import { ResponsiveModal } from '../../components/ResponsiveModal';
 
 export function PartnerPortalPage() {
   const { user, logout } = useAuth();
@@ -231,152 +233,164 @@ export function PartnerPortalPage() {
             )}
           </form>
 
-          {/* Shops in Region */}
-          <div className="lg:col-span-8 bg-white rounded shadow-xs p-5 space-y-3">
+          {/* Shops in Region (Desktop Table <-> Mobile Action Cards) */}
+          <div className="lg:col-span-8 space-y-3">
             <h2 className="font-bold text-sm">Danh Sách Đại Lý / Tạp Hóa Trong Vùng Quản Lý</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="p-2.5">Cửa hàng</th>
-                    <th className="p-2.5">Xã / Phường</th>
-                    <th className="p-2.5">Gói cước</th>
-                    <th className="p-2.5">Quét QR / Đơn QR</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {shops.map((s: any) => (
-                    <tr key={s.id}>
-                      <td className="p-2.5">
-                        <div className="font-bold">{s.name}</div>
-                        <div className="text-gray-500">{s.phone}</div>
-                      </td>
-                      <td className="p-2.5">{s.wardName}</td>
-                      <td className="p-2.5 font-semibold text-[#ee4d2d]">{s.planName}</td>
-                      <td className="p-2.5">
-                        {s.qrScansCount} lượt quét • <strong>{s.qrOrdersCount} đơn</strong>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ResponsiveDataList
+              items={shops}
+              emptyText="Chưa có đại lý nào trong vùng quản lý."
+              columns={[
+                {
+                  key: 'name',
+                  header: 'Cửa hàng',
+                  render: (s: any) => (
+                    <div>
+                      <div className="font-bold">{s.name}</div>
+                      <div className="text-gray-500">{s.phone}</div>
+                    </div>
+                  ),
+                },
+                { key: 'ward', header: 'Xã / Phường', render: (s: any) => s.wardName },
+                {
+                  key: 'plan',
+                  header: 'Gói cước',
+                  render: (s: any) => <span className="font-semibold text-[#ee4d2d]">{s.planName}</span>,
+                },
+                {
+                  key: 'qr',
+                  header: 'Quét QR / Đơn QR',
+                  render: (s: any) => (
+                    <span>
+                      {s.qrScansCount} lượt • <strong>{s.qrOrdersCount} đơn</strong>
+                    </span>
+                  ),
+                },
+              ]}
+              renderMobileCard={(s: any) => (
+                <div className="bg-white rounded-lg p-3.5 shadow-xs border border-gray-100 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-bold text-sm text-gray-900">{s.name}</div>
+                    <span className="bg-orange-100 text-[#ee4d2d] text-[10px] font-bold px-2 py-0.5 rounded shrink-0">
+                      {s.planName}
+                    </span>
+                  </div>
+                  <div className="text-xs text-gray-500">
+                    {s.wardName} • {s.phone}
+                  </div>
+                  <div className="text-xs pt-1.5 border-t flex justify-between">
+                    <span>Quét QR: <strong>{s.qrScansCount}</strong></span>
+                    <span className="text-emerald-700 font-bold">Đơn từ QR: {s.qrOrdersCount}</span>
+                  </div>
+                </div>
+              )}
+            />
           </div>
         </div>
 
         {/* Commissions History */}
-        <section className="bg-white rounded shadow-xs p-5">
-          <h2 className="font-bold text-sm mb-3 flex items-center gap-1.5">
+        <section className="space-y-3">
+          <h2 className="font-bold text-sm flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Lịch Sử Chia Doanh Thu Tự Động (
             {stats.commissionRatePercent}%)
           </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-gray-50 border-b">
-                <tr>
-                  <th className="p-2.5">Đại lý / Nguồn thu</th>
-                  <th className="p-2.5">Doanh thu gốc</th>
-                  <th className="p-2.5">Hoa hồng nhận được</th>
-                  <th className="p-2.5">Thời gian</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {commissions.map((cm: any) => (
-                  <tr key={cm.id}>
-                    <td className="p-2.5 font-semibold">{cm.shopName}</td>
-                    <td className="p-2.5">{formatVnd(cm.grossAmount)}</td>
-                    <td className="p-2.5 font-black text-emerald-700">
-                      +{formatVnd(cm.commissionAmount)}
-                    </td>
-                    <td className="p-2.5 text-gray-500">{formatTime(cm.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveDataList
+            items={commissions}
+            emptyText="Chưa có giao dịch hoa hồng nào."
+            columns={[
+              { key: 'shop', header: 'Đại lý / Nguồn thu', render: (cm: any) => <span className="font-semibold">{cm.shopName}</span> },
+              { key: 'gross', header: 'Doanh thu gốc', render: (cm: any) => formatVnd(cm.grossAmount) },
+              {
+                key: 'comm',
+                header: 'Hoa hồng nhận được',
+                render: (cm: any) => <span className="font-black text-emerald-700">+{formatVnd(cm.commissionAmount)}</span>,
+              },
+              { key: 'time', header: 'Thời gian', render: (cm: any) => <span className="text-gray-500">{formatTime(cm.createdAt)}</span> },
+            ]}
+            renderMobileCard={(cm: any) => (
+              <div className="bg-white rounded-lg p-3.5 shadow-xs border-l-4 border-emerald-500 flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-xs text-gray-900">{cm.shopName}</div>
+                  <div className="text-[11px] text-gray-500">
+                    Gốc: {formatVnd(cm.grossAmount)} • {formatTime(cm.createdAt)}
+                  </div>
+                </div>
+                <div className="text-base font-black text-emerald-700 shrink-0">
+                  +{formatVnd(cm.commissionAmount)}
+                </div>
+              </div>
+            )}
+          />
         </section>
       </main>
 
-      {/* Modal: Quick Create Shop on Mobile */}
-      {showCreateShop && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleQuickCreateShop}
-            className="bg-white rounded-lg max-w-md w-full p-5 space-y-3"
+      {/* Bottom Sheet / Modal: Quick Create Shop on Mobile */}
+      <ResponsiveModal
+        open={showCreateShop}
+        onClose={() => setShowCreateShop(false)}
+        title={<span className="text-[#ee4d2d]">Tạo Nhanh Đại Lý Tạp Hóa (Đi Thị Trường)</span>}
+        maxWidthClass="md:max-w-md"
+      >
+        <form onSubmit={handleQuickCreateShop} className="space-y-3">
+          <p className="text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-lg">
+            🎁 Tự động gắn mã Trưởng Trạm + kích hoạt <strong>Gói Pro Dùng Thử 14 Ngày</strong> +{' '}
+            <strong>2 lượt Broadcast toàn Xã</strong> miễn phí!
+          </p>
+          <input
+            required
+            value={shopForm.shopName}
+            onChange={(e) => setShopForm({ ...shopForm, shopName: e.target.value })}
+            placeholder="Tên Cửa Hàng Tạp Hóa"
+            className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-sm"
+          />
+          <input
+            required
+            value={shopForm.ownerName}
+            onChange={(e) => setShopForm({ ...shopForm, ownerName: e.target.value })}
+            placeholder="Họ tên Chủ tạp hóa"
+            className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-sm"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              required
+              value={shopForm.phone}
+              onChange={(e) => setShopForm({ ...shopForm, phone: e.target.value })}
+              placeholder="SĐT chủ shop"
+              className="min-h-[44px] border rounded-lg px-3 py-2 text-sm"
+            />
+            <select
+              value={shopForm.wardId}
+              onChange={(e) => setShopForm({ ...shopForm, wardId: Number(e.target.value) })}
+              className="min-h-[44px] border rounded-lg px-2 py-2 text-sm bg-white"
+            >
+              {regionWards.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <input
+            type="email"
+            required
+            value={shopForm.email}
+            onChange={(e) => setShopForm({ ...shopForm, email: e.target.value })}
+            placeholder="Email đăng nhập cho chủ shop"
+            className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-sm"
+          />
+          <input
+            value={shopForm.addressDetail}
+            onChange={(e) => setShopForm({ ...shopForm, addressDetail: e.target.value })}
+            placeholder="Địa chỉ Thôn / Xóm / Số nhà"
+            className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            className="w-full min-h-[46px] bg-[#ee4d2d] text-white rounded-lg text-sm font-bold cursor-pointer"
           >
-            <h3 className="font-bold text-base text-[#ee4d2d]">
-              Tạo Nhanh Đại Lý Tạp Hóa (Đi Thị Trường)
-            </h3>
-            <p className="text-xs text-emerald-700 bg-emerald-50 p-2 rounded">
-              🎁 Tự động gắn mã Trưởng Trạm + kích hoạt <strong>Gói Pro Dùng Thử 14 Ngày</strong> +{' '}
-              <strong>2 lượt Broadcast toàn Xã</strong> miễn phí!
-            </p>
-            <input
-              required
-              value={shopForm.shopName}
-              onChange={(e) => setShopForm({ ...shopForm, shopName: e.target.value })}
-              placeholder="Tên Cửa Hàng Tạp Hóa"
-              className="w-full border rounded px-3 py-2 text-sm"
-            />
-            <input
-              required
-              value={shopForm.ownerName}
-              onChange={(e) => setShopForm({ ...shopForm, ownerName: e.target.value })}
-              placeholder="Họ tên Chủ tạp hóa"
-              className="w-full border rounded px-3 py-2 text-sm"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                required
-                value={shopForm.phone}
-                onChange={(e) => setShopForm({ ...shopForm, phone: e.target.value })}
-                placeholder="SĐT chủ shop"
-                className="border rounded px-3 py-2 text-sm"
-              />
-              <select
-                value={shopForm.wardId}
-                onChange={(e) => setShopForm({ ...shopForm, wardId: Number(e.target.value) })}
-                className="border rounded px-2 py-2 text-xs"
-              >
-                {regionWards.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <input
-              type="email"
-              required
-              value={shopForm.email}
-              onChange={(e) => setShopForm({ ...shopForm, email: e.target.value })}
-              placeholder="Email đăng nhập cho chủ shop"
-              className="w-full border rounded px-3 py-2 text-sm"
-            />
-            <input
-              value={shopForm.addressDetail}
-              onChange={(e) => setShopForm({ ...shopForm, addressDetail: e.target.value })}
-              placeholder="Địa chỉ Thôn / Xóm / Số nhà"
-              className="w-full border rounded px-3 py-2 text-sm"
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowCreateShop(false)}
-                className="px-4 py-2 text-xs text-gray-600 cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                className="bg-[#ee4d2d] text-white px-5 py-2 rounded text-xs font-bold cursor-pointer"
-              >
-                Tạo Shop & Kích Hoạt 14N Pro
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            Tạo Shop &amp; Kích Hoạt 14N Pro
+          </button>
+        </form>
+      </ResponsiveModal>
     </div>
   );
 }

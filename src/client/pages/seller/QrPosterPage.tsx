@@ -61,21 +61,21 @@ export function QrPosterPage() {
         </div>
       </div>
 
-      {/* Printable A4/A5 Counter Poster */}
-      <div className="max-w-[560px] mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border-4 border-[#ee4d2d] print:shadow-none print:border-4">
-        <div className="shopee-gradient text-white text-center px-6 py-6">
-          <div className="inline-flex items-center gap-1.5 bg-white/20 px-3 py-1 rounded-full text-xs font-bold mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-200" /> ĐẶT HÀNG ONLINE — GIAO NHANH 15 PHÚT TẬN CỔNG
+      {/* Printable A4/A5 Counter Poster (viewport-fitted on Mobile, crisp A4/A5 on print) */}
+      <div className="w-full max-w-[560px] mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border-4 border-[#ee4d2d] print:shadow-none print:border-4 print:rounded-none">
+        <div className="shopee-gradient text-white text-center px-4 sm:px-6 py-5 sm:py-6">
+          <div className="inline-flex items-center gap-1.5 bg-white/20 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold mb-2">
+            <Sparkles className="w-3.5 h-3.5 text-yellow-200 shrink-0" /> ĐẶT HÀNG ONLINE — GIAO NHANH 15 PHÚT
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight">
+          <h1 className="text-xl sm:text-3xl font-black uppercase tracking-tight">
             {shop.name}
           </h1>
           <p className="text-xs text-white/95 flex items-center justify-center gap-1 mt-1.5">
-            <MapPin className="w-3.5 h-3.5" /> {shop.addressDetail}
+            <MapPin className="w-3.5 h-3.5 shrink-0" /> {shop.addressDetail}
           </p>
         </div>
 
-        <div className="p-6 text-center space-y-5">
+        <div className="p-4 sm:p-6 text-center space-y-4 sm:space-y-5">
           <div className="bg-amber-50 border-2 border-dashed border-[#ee4d2d] rounded-xl p-3">
             <div className="text-xs font-bold text-gray-700">QUÀ TẶNG KHÁCH HÀNG QUÉT MÃ TẠI QUẦY</div>
             <div className="text-xl font-black text-[#ee4d2d] mt-0.5">

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Megaphone, Search, BookOpen, Users, QrCode, CheckCircle2, Trash2, Plus } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
+import { ResponsiveDataList } from '../../components/ResponsiveDataList';
 
 export function SellerMarketingV2Panel({
   broadcastCredits,
@@ -253,64 +254,103 @@ export function SellerCreditBookPanel() {
         </button>
       </div>
 
-      {/* Debt Records Table */}
-      <div className="bg-white rounded shadow-xs overflow-x-auto">
-        <table className="w-full text-xs text-left">
-          <thead className="bg-gray-50 border-b">
-            <tr>
-              <th className="p-3">Khách hàng</th>
-              <th className="p-3">Số tiền nợ</th>
-              <th className="p-3">Ghi chú</th>
-              <th className="p-3">Trạng thái</th>
-              <th className="p-3 text-right">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {data.debts.map((d) => (
-              <tr key={d.id}>
-                <td className="p-3">
-                  <div className="font-bold">{d.customerName}</div>
-                  <div className="text-gray-500">{d.customerPhone || d.customerEmail}</div>
-                </td>
-                <td className="p-3 font-black text-[#ee4d2d]">{formatVnd(d.amount)}</td>
-                <td className="p-3 text-gray-600">{d.note}</td>
-                <td className="p-3">
-                  <span
-                    className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                      d.status === 'PAID'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-red-100 text-red-700'
-                    }`}
+      {/* Debt Records List (Desktop Table <-> Mobile Action Cards) */}
+      <ResponsiveDataList
+        items={data.debts}
+        emptyText="Chưa có khoản ghi nợ nào."
+        columns={[
+          {
+            key: 'cust',
+            header: 'Khách hàng',
+            render: (d: any) => (
+              <div>
+                <div className="font-bold">{d.customerName}</div>
+                <div className="text-gray-500">{d.customerPhone || d.customerEmail}</div>
+              </div>
+            ),
+          },
+          { key: 'amt', header: 'Số tiền nợ', render: (d: any) => <span className="font-black text-[#ee4d2d]">{formatVnd(d.amount)}</span> },
+          { key: 'note', header: 'Ghi chú', render: (d: any) => <span className="text-gray-600">{d.note}</span> },
+          {
+            key: 'st',
+            header: 'Trạng thái',
+            render: (d: any) => (
+              <span
+                className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                  d.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
+                }`}
+              >
+                {d.status === 'PAID' ? 'Đã trả' : 'Chưa trả'}
+              </span>
+            ),
+          },
+          {
+            key: 'act',
+            header: 'Thao tác',
+            className: 'text-right space-x-1.5',
+            render: (d: any) =>
+              d.status === 'UNPAID' ? (
+                <>
+                  <button
+                    onClick={() => remindVietQr(d.customerId)}
+                    className="bg-amber-500 text-white px-2.5 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
-                    {d.status === 'PAID' ? 'Đã trả' : 'Chưa trả'}
-                  </span>
-                </td>
-                <td className="p-3 text-right space-x-1.5">
-                  {d.status === 'UNPAID' && (
-                    <>
-                      <button
-                        onClick={() => remindVietQr(d.customerId)}
-                        className="bg-amber-500 text-white px-2.5 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <QrCode className="w-3.5 h-3.5" /> Nhắc nợ VietQR
-                      </button>
-                      <button
-                        onClick={async () => {
-                          await apiFetch(`/api/seller/debts/${d.id}/paid`, { method: 'PATCH' });
-                          load();
-                        }}
-                        className="bg-emerald-600 text-white px-2.5 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Đã trả
-                      </button>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                    <QrCode className="w-3.5 h-3.5" /> Nhắc nợ VietQR
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await apiFetch(`/api/seller/debts/${d.id}/paid`, { method: 'PATCH' });
+                      load();
+                    }}
+                    className="bg-emerald-600 text-white px-2.5 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Đã trả
+                  </button>
+                </>
+              ) : null,
+          },
+        ]}
+        renderMobileCard={(d: any) => (
+          <div className="bg-white rounded-xl p-3.5 shadow-xs border border-gray-100 space-y-2">
+            <div className="flex justify-between items-start gap-2">
+              <div>
+                <div className="font-bold text-sm text-gray-900">{d.customerName}</div>
+                <div className="text-xs text-gray-500">{d.customerPhone || d.customerEmail}</div>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                  d.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
+                }`}
+              >
+                {d.status === 'PAID' ? 'Đã trả' : 'Chưa trả'}
+              </span>
+            </div>
+            <div className="flex justify-between items-center text-xs">
+              <span className="text-gray-600 truncate max-w-[60%]">{d.note}</span>
+              <span className="font-black text-base text-[#ee4d2d]">{formatVnd(d.amount)}</span>
+            </div>
+            {d.status === 'UNPAID' && (
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t">
+                <button
+                  onClick={() => remindVietQr(d.customerId)}
+                  className="min-h-[42px] bg-amber-500 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <QrCode className="w-4 h-4" /> Nhắc nợ QR
+                </button>
+                <button
+                  onClick={async () => {
+                    await apiFetch(`/api/seller/debts/${d.id}/paid`, { method: 'PATCH' });
+                    load();
+                  }}
+                  className="min-h-[42px] bg-emerald-600 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> Đã trả nợ
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      />
     </div>
   );
 }

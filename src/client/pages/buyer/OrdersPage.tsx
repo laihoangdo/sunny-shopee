@@ -99,9 +99,9 @@ export function OrdersPage() {
   };
 
   return (
-    <div className="min-h-screen pb-12">
+    <div className="min-h-[100dvh] pb-24 md:pb-12 overflow-x-hidden">
       <ShopeeHeader />
-      <main className="max-w-5xl mx-auto px-3 py-5 space-y-4">
+      <main className="max-w-5xl mx-auto px-2.5 sm:px-3 py-4 sm:py-5 space-y-4">
         <h1 className="text-lg font-bold flex items-center gap-2">
           <Package className="w-5 h-5 text-[#ee4d2d]" /> Đơn Mua Của Tôi
         </h1>

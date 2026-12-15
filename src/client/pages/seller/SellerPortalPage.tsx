@@ -33,6 +33,9 @@ import { useChat } from '../../context/ChatContext';
 import { apiFetch, uploadImageToR2 } from '../../lib/api';
 import { formatTime, formatVnd, ORDER_STATUS_META } from '../../lib/format';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
+import { ResponsiveShell } from '../../components/ResponsiveShell';
+import { ResponsiveDataList } from '../../components/ResponsiveDataList';
+import { ResponsiveModal } from '../../components/ResponsiveModal';
 import {
   SellerCreditBookPanel,
   SellerMarketingV2Panel,
@@ -247,106 +250,114 @@ export function SellerPortalPage() {
     loadAll();
   };
 
-  return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-[#f5f5f5]">
-      {/* Sidebar */}
-      <aside className="w-full md:w-64 bg-white border-r shadow-xs flex flex-col shrink-0">
-        <div className="shopee-gradient text-white p-4">
-          <div className="flex items-center justify-between">
-            <Link to="/" className="font-black text-lg tracking-tight">
-              KÊNH ĐẠI LÝ
-            </Link>
-            <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-bold">VENDOR</span>
-          </div>
-          <div className="text-xs text-white/90 mt-1 truncate">
-            {dash?.shop?.name || user?.fullName}
-          </div>
-        </div>
+  const navItems = [
+    ...(!isStaff
+      ? [{ id: 'dashboard', label: 'Tổng quan & Doanh thu', icon: LayoutDashboard }]
+      : []),
+    { id: 'products', label: 'Sản phẩm & Đẩy Top SEO', icon: Package },
+    { id: 'orders', label: 'Đơn hàng & Vận chuyển', icon: ShoppingBag },
+    ...(!isStaff
+      ? [
+          { id: 'marketing_v2', label: 'Broadcast Xã & Từ Khóa Ads', icon: Megaphone },
+          { id: 'debts', label: 'Sổ Ghi Nợ Khách Quen', icon: BookOpen },
+          { id: 'monetization', label: 'Gói Cước, Boost & Banner', icon: Crown },
+          { id: 'vouchers', label: 'Voucher Địa Phương', icon: Tag },
+          { id: 'staffs', label: 'Nhân Viên / Thu Ngân', icon: Users },
+          { id: 'settings', label: 'Thiết lập Shop & Ship', icon: Settings },
+        ]
+      : []),
+  ];
 
-        <nav className="p-2 space-y-1 flex-1">
-          {[
-            ...(!isStaff
-              ? [{ id: 'dashboard', label: 'Tổng quan & Doanh thu', icon: LayoutDashboard }]
-              : []),
-            { id: 'products', label: 'Sản phẩm & Đẩy Top SEO', icon: Package },
-            { id: 'orders', label: 'Đơn hàng & Vận chuyển', icon: ShoppingBag },
-            ...(!isStaff
-              ? [
-                  { id: 'marketing_v2', label: 'Broadcast Xã & Từ Khóa Ads', icon: Megaphone },
-                  { id: 'debts', label: 'Sổ Ghi Nợ Khách Quen', icon: BookOpen },
-                  { id: 'monetization', label: 'Gói Cước, Boost & Banner', icon: Crown },
-                  { id: 'vouchers', label: 'Voucher Địa Phương', icon: Tag },
-                  { id: 'staffs', label: 'Nhân Viên / Thu Ngân', icon: Users },
-                  { id: 'settings', label: 'Thiết lập Shop & Ship', icon: Settings },
-                ]
-              : []),
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id as SellerTab)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-semibold transition cursor-pointer ${
-                  tab === item.id
-                    ? 'bg-orange-50 text-[#ee4d2d] border-l-4 border-[#ee4d2d]'
-                    : 'text-gray-700 hover:bg-gray-100'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {item.label}
-              </button>
-            );
-          })}
-          {!isStaff && (
+  return (
+    <>
+      <ResponsiveShell
+        title="KÊNH ĐẠI LÝ"
+        subtitle={dash?.shop?.name || user?.fullName}
+        badge={isStaff ? 'STAFF' : 'VENDOR'}
+        navItems={navItems}
+        activeId={tab}
+        onSelectNav={(id) => setTab(id as SellerTab)}
+        extraLinks={
+          !isStaff ? (
             <>
               <Link
                 to="/seller/qr-poster"
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-bold text-[#ee4d2d] bg-orange-50 hover:bg-orange-100 transition mt-2"
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold text-[#ee4d2d] bg-orange-50 hover:bg-orange-100 transition"
               >
                 <QrCode className="w-4 h-4" /> In Tờ Rơi QR Dán Quầy →
               </Link>
               <Link
                 to="/b2b-wholesale"
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition mt-1"
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition"
               >
                 <Boxes className="w-4 h-4" /> Nhập Hàng Chợ Sỉ B2B →
               </Link>
             </>
-          )}
-        </nav>
-
-        <div className="p-3 border-t space-y-2">
-          <button
-            onClick={() => openChatWithAdmin()}
-            className="w-full bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100 px-3 py-2 rounded text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <MessageCircle className="w-4 h-4 text-[#ee4d2d]" /> Chat Hỗ Trợ Admin
-          </button>
-          <button
-            onClick={openChat}
-            className="w-full border border-gray-200 hover:bg-gray-50 px-3 py-2 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <MessageCircle className="w-4 h-4 text-orange-500" /> Chat Với Khách Hàng
-          </button>
-          <div className="flex items-center justify-between pt-1 text-xs">
-            <Link to="/" className="text-gray-500 hover:text-[#ee4d2d]">
-              ← Trang mua sắm
-            </Link>
+          ) : null
+        }
+        sidebarFooter={
+          <div className="space-y-2">
             <button
-              onClick={async () => {
-                await logout();
-                navigate('/login');
-              }}
-              className="text-red-600 hover:underline flex items-center gap-1 cursor-pointer"
+              onClick={() => openChatWithAdmin()}
+              className="w-full min-h-[42px] bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100 px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" /> Thoát
+              <MessageCircle className="w-4 h-4 text-[#ee4d2d]" /> Chat Hỗ Trợ Admin
             </button>
+            <button
+              onClick={openChat}
+              className="w-full min-h-[42px] border border-gray-200 hover:bg-gray-50 px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4 text-orange-500" /> Chat Với Khách Hàng
+            </button>
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <Link to="/" className="text-gray-500 hover:text-[#ee4d2d]">
+                ← Trang mua sắm
+              </Link>
+              <button
+                onClick={async () => {
+                  await logout();
+                  navigate('/login');
+                }}
+                className="text-red-600 hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" /> Thoát
+              </button>
+            </div>
           </div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 p-4 sm:p-6 overflow-x-auto">
+        }
+        mobileQuickActions={[
+          {
+            id: 'overview',
+            label: isStaff ? 'Sản phẩm' : 'Tổng quan',
+            icon: isStaff ? Package : LayoutDashboard,
+            active: tab === (isStaff ? 'products' : 'dashboard'),
+            onClick: () => setTab(isStaff ? 'products' : 'dashboard'),
+          },
+          {
+            id: 'orders',
+            label: 'Đơn hàng',
+            icon: ShoppingBag,
+            active: tab === 'orders',
+            onClick: () => setTab('orders'),
+          },
+          {
+            id: 'add_prod',
+            label: '+ Đăng SP',
+            icon: ScanBarcode,
+            highlight: true,
+            onClick: () => {
+              setTab('products');
+              setShowProdModal(true);
+            },
+          },
+          {
+            id: 'chat',
+            label: 'Chat & Gói',
+            icon: MessageCircle,
+            onClick: () => openChat(),
+          },
+        ]}
+      >
         {/* TAB 1: DASHBOARD */}
         {tab === 'dashboard' && dash && (
           <div className="space-y-5">
@@ -463,96 +474,124 @@ export function SellerPortalPage() {
               </button>
             </div>
 
-            <div className="bg-white rounded shadow-xs overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-gray-50 border-b text-gray-600">
-                  <tr>
-                    <th className="p-3">Sản phẩm</th>
-                    <th className="p-3">Giá bán</th>
-                    <th className="p-3">Kho / Đã bán</th>
-                    <th className="p-3">Điểm SEO Top</th>
-                    <th className="p-3 text-right">Hành động</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {products.map((p) => (
-                    <tr key={p.id} className="hover:bg-gray-50">
-                      <td className="p-3 flex items-center gap-2.5 min-w-[220px]">
-                        <img
-                          src={p.images?.[0]}
-                          alt=""
-                          className="w-11 h-11 rounded object-cover border shrink-0"
-                        />
-                        <div>
-                          <div className="font-semibold text-gray-900 line-clamp-1">{p.name}</div>
-                          <div className="flex gap-1 mt-0.5">
-                            {p.isFlashSale === 1 && (
-                              <span className="bg-red-100 text-red-700 text-[10px] px-1.5 rounded font-bold">
-                                Flash Sale
-                              </span>
-                            )}
-                            {p.boostLevel > 0 && (
-                              <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 rounded font-bold">
-                                Đang Đẩy Top
-                              </span>
-                            )}
-                          </div>
+            <ResponsiveDataList
+              items={products}
+              emptyText="Chưa có sản phẩm nào. Bấm '+ Đăng Sản Phẩm Mới' hoặc Quét mã vạch!"
+              columns={[
+                {
+                  key: 'prod',
+                  header: 'Sản phẩm',
+                  render: (p: any) => (
+                    <div className="flex items-center gap-2.5 min-w-[200px]">
+                      <img src={p.images?.[0]} alt="" className="w-11 h-11 rounded object-cover border shrink-0" />
+                      <div>
+                        <div className="font-semibold text-gray-900 line-clamp-1">{p.name}</div>
+                        <div className="flex gap-1 mt-0.5">
+                          {p.isFlashSale === 1 && (
+                            <span className="bg-red-100 text-red-700 text-[10px] px-1.5 rounded font-bold">Flash Sale</span>
+                          )}
+                          {p.boostLevel > 0 && (
+                            <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 rounded font-bold">Đang Đẩy Top</span>
+                          )}
                         </div>
-                      </td>
-                      <td className="p-3 font-bold text-[#ee4d2d]">{formatVnd(p.price)}</td>
-                      <td className="p-3">
-                        Kho: {p.stock} • Bán: {p.salesCount}
-                      </td>
-                      <td className="p-3 font-bold text-indigo-700">{p.seoScore} điểm</td>
-                      <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
-                        <button
-                          onClick={() => handleBoost(p.id, '24h')}
-                          className="bg-amber-500 hover:bg-amber-600 text-white px-2 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                          title="Tốn 1 lượt Đẩy Top"
-                        >
-                          <Rocket className="w-3 h-3" /> Đẩy 24h (1)
-                        </button>
-                        <button
-                          onClick={() => handleBoost(p.id, '7d')}
-                          className="bg-[#ee4d2d] hover:bg-[#d73211] text-white px-2 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                          title="Tốn 3 lượt Đẩy Top"
-                        >
-                          <Rocket className="w-3 h-3" /> Đẩy 7N (3)
-                        </button>
-                        <button
-                          onClick={() => handleFlashSale(p)}
-                          className="border border-[#ee4d2d] text-[#ee4d2d] px-2 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
-                        >
-                          <Zap className="w-3 h-3" /> Flash Sale
-                        </button>
-                        <button
-                          onClick={async () => {
-                            await apiFetch(`/api/seller/products/${p.id}/toggle`, {
-                              method: 'PATCH',
-                            });
-                            loadAll();
-                          }}
-                          className="p-1 text-gray-500 hover:text-gray-900 cursor-pointer"
-                          title={p.isActive ? 'Đang hiện' : 'Đang ẩn'}
-                        >
-                          {p.isActive ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                        </button>
-                        <button
-                          onClick={async () => {
-                            if (!confirm('Xóa sản phẩm này?')) return;
-                            await apiFetch(`/api/seller/products/${p.id}`, { method: 'DELETE' });
-                            loadAll();
-                          }}
-                          className="p-1 text-red-500 hover:text-red-700 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </div>
+                    </div>
+                  ),
+                },
+                { key: 'price', header: 'Giá bán', render: (p: any) => <span className="font-bold text-[#ee4d2d]">{formatVnd(p.price)}</span> },
+                { key: 'stock', header: 'Kho / Bán', render: (p: any) => `Kho: ${p.stock} • Bán: ${p.salesCount}` },
+                { key: 'seo', header: 'SEO Top', render: (p: any) => <span className="font-bold text-indigo-700">{p.seoScore}đ</span> },
+                {
+                  key: 'act',
+                  header: 'Hành động',
+                  className: 'text-right whitespace-nowrap space-x-1',
+                  render: (p: any) => (
+                    <>
+                      <button
+                        onClick={() => handleBoost(p.id, '24h')}
+                        className="bg-amber-500 hover:bg-amber-600 text-white px-2 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Rocket className="w-3 h-3" /> Đẩy 24h
+                      </button>
+                      <button
+                        onClick={() => handleBoost(p.id, '7d')}
+                        className="bg-[#ee4d2d] hover:bg-[#d73211] text-white px-2 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Rocket className="w-3 h-3" /> Đẩy 7N
+                      </button>
+                      <button
+                        onClick={() => handleFlashSale(p)}
+                        className="border border-[#ee4d2d] text-[#ee4d2d] px-2 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <Zap className="w-3 h-3" /> Flash
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await apiFetch(`/api/seller/products/${p.id}/toggle`, { method: 'PATCH' });
+                          loadAll();
+                        }}
+                        className="p-1 text-gray-500 cursor-pointer"
+                      >
+                        {p.isActive ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!confirm('Xóa sản phẩm này?')) return;
+                          await apiFetch(`/api/seller/products/${p.id}`, { method: 'DELETE' });
+                          loadAll();
+                        }}
+                        className="p-1 text-red-500 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  ),
+                },
+              ]}
+              renderMobileCard={(p: any) => (
+                <div className="bg-white rounded-xl p-3.5 shadow-xs border border-gray-100 space-y-2.5">
+                  <div className="flex gap-3">
+                    <img src={p.images?.[0]} alt="" className="w-16 h-16 rounded-lg object-cover border shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-sm text-gray-900 line-clamp-2">{p.name}</div>
+                      <div className="flex items-center justify-between mt-1">
+                        <span className="font-black text-[#ee4d2d] text-base">{formatVnd(p.price)}</span>
+                        <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                          SEO {p.seoScore}đ
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-gray-500 mt-0.5">
+                        Kho: {p.stock} • Đã bán: {p.salesCount}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 pt-2 border-t">
+                    <button
+                      onClick={() => handleBoost(p.id, '24h')}
+                      className="min-h-[40px] bg-amber-500 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Rocket className="w-3.5 h-3.5" /> Đẩy 24h
+                    </button>
+                    <button
+                      onClick={() => handleFlashSale(p)}
+                      className="min-h-[40px] border border-[#ee4d2d] text-[#ee4d2d] rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5" /> Flash Sale
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await apiFetch(`/api/seller/products/${p.id}/toggle`, { method: 'PATCH' });
+                        loadAll();
+                      }}
+                      className="min-h-[40px] border border-gray-200 text-gray-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      {p.isActive ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      {p.isActive ? 'Ẩn' : 'Hiện'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            />
           </div>
         )}
 
@@ -1007,25 +1046,23 @@ export function SellerPortalPage() {
             </button>
           </form>
         )}
-      </main>
+      </ResponsiveShell>
 
-      {/* Modal: Create Product */}
-      {showProdModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
-          <form
-            onSubmit={handleCreateProduct}
-            className="bg-white rounded-lg max-w-xl w-full p-5 space-y-3 my-8"
+      {/* Bottom Sheet / Modal: Create Product */}
+      <ResponsiveModal
+        open={showProdModal}
+        onClose={() => setShowProdModal(false)}
+        title="Đăng Bán Sản Phẩm Mới"
+        maxWidthClass="md:max-w-xl"
+      >
+        <form onSubmit={handleCreateProduct} className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setShowBarcodeModal(true)}
+            className="w-full min-h-[44px] bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-bold text-base">Đăng Bán Sản Phẩm Mới</h3>
-              <button
-                type="button"
-                onClick={() => setShowBarcodeModal(true)}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <ScanBarcode className="w-4 h-4" /> Quét Mã Vạch Tự Điền
-              </button>
-            </div>
+            <ScanBarcode className="w-4 h-4" /> Quét Mã Vạch Tự Điền Thông Tin
+          </button>
             <input
               required
               value={prodForm.name}
@@ -1133,20 +1170,19 @@ export function SellerPortalPage() {
               <button
                 type="button"
                 onClick={() => setShowProdModal(false)}
-                className="px-4 py-2 text-xs text-gray-600 cursor-pointer"
+                className="min-h-[44px] px-4 py-2 text-xs text-gray-600 cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
-                className="bg-[#ee4d2d] text-white px-5 py-2 rounded text-xs font-bold cursor-pointer"
+                className="min-h-[44px] bg-[#ee4d2d] text-white px-6 py-2 rounded-lg text-sm font-bold cursor-pointer"
               >
                 Đăng Bán
               </button>
             </div>
           </form>
-        </div>
-      )}
+      </ResponsiveModal>
 
       {/* Modal: VietQR Payment + Receipt Upload */}
       {activeQr && (
@@ -1241,6 +1277,6 @@ export function SellerPortalPage() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }

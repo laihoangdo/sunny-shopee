@@ -73,20 +73,26 @@ export function BarcodeScannerModal({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg max-w-md w-full p-5 space-y-3">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-end md:items-center justify-center md:p-4">
+      <div className="bg-white rounded-t-2xl md:rounded-xl max-w-md w-full p-4 sm:p-5 pb-safe space-y-3 max-h-[92dvh] overflow-y-auto animate-sheet-up md:animate-none">
+        <div className="md:hidden flex justify-center pb-1">
+          <div className="w-10 h-1.5 rounded-full bg-gray-300" />
+        </div>
         <div className="flex items-center justify-between border-b pb-2">
           <h3 className="font-bold text-sm flex items-center gap-1.5 text-[#ee4d2d]">
             <ScanBarcode className="w-5 h-5" /> Quét Mã Vạch Đăng Sản Phẩm Siêu Tốc
           </h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700 cursor-pointer">
+          <button
+            onClick={onClose}
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center text-gray-400 hover:text-gray-700 cursor-pointer"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div
           id="choxa-barcode-reader"
-          className="w-full rounded overflow-hidden bg-gray-900 min-h-[160px] flex items-center justify-center text-xs text-gray-400"
+          className="w-full aspect-[4/3] rounded-lg overflow-hidden bg-gray-900 flex items-center justify-center text-xs text-gray-400 text-center p-3"
         >
           {!cameraActive && 'Đưa mã vạch vào camera hoặc nhập / chọn mã mẫu bên dưới'}
         </div>

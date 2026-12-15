@@ -137,20 +137,22 @@ export function CartPage() {
         )}
       </main>
 
-      {/* Sticky Checkout Bar */}
+      {/* Sticky Checkout Bar (sits cleanly above MobileBottomBar on mobile) */}
       {groups.length > 0 && (
-        <div className="fixed bottom-0 inset-x-0 bg-white border-t shadow-lg z-30">
-          <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+        <div className="fixed bottom-15 md:bottom-0 inset-x-0 bg-white border-t shadow-lg z-30 md:pb-safe">
+          <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-3">
             <div className="text-xs sm:text-sm text-gray-600">
-              Đã chọn <strong>{effectiveSelected.length}</strong> sản phẩm • Tạm tính:{' '}
-              <strong className="text-lg sm:text-xl text-[#ee4d2d]">{formatVnd(subtotal)}</strong>
+              Đã chọn <strong>{effectiveSelected.length}</strong> SP
+              <div className="text-base sm:text-xl font-black text-[#ee4d2d] leading-tight">
+                {formatVnd(subtotal)}
+              </div>
             </div>
             <button
               onClick={() =>
                 navigate('/checkout', { state: { cartItemIds: effectiveSelected } })
               }
               disabled={effectiveSelected.length === 0}
-              className="bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold px-6 py-2.5 rounded text-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold px-5 sm:px-6 py-2.5 rounded text-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               Mua Hàng <ArrowRight className="w-4 h-4" />
             </button>

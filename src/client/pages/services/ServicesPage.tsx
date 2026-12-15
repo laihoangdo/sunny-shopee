@@ -89,9 +89,9 @@ export function ServicesPage() {
   };
 
   return (
-    <div className="min-h-screen pb-12">
+    <div className="min-h-[100dvh] pb-24 md:pb-12 overflow-x-hidden">
       <ShopeeHeader />
-      <main className="max-w-6xl mx-auto px-3 py-5 space-y-4">
+      <main className="max-w-6xl mx-auto px-2.5 sm:px-3 py-4 sm:py-5 space-y-4">
         <div className="bg-white rounded-sm shadow-xs p-5 flex flex-wrap items-center justify-between gap-3 border-t-4 border-[#ee4d2d]">
           <div>
             <h1 className="text-xl font-black text-gray-900 flex items-center gap-2">

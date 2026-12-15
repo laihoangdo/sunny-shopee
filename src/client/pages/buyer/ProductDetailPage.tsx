@@ -120,29 +120,32 @@ export function ProductDetailPage() {
   };
 
   return (
-    <div className="min-h-screen pb-12">
+    <div className="min-h-[100dvh] pb-24 md:pb-12 overflow-x-hidden">
       <ShopeeHeader />
 
-      <main className="max-w-6xl mx-auto px-3 py-4 space-y-4">
+      <main className="max-w-6xl mx-auto md:px-3 md:py-4 space-y-3 sm:space-y-4">
         {/* Main Product Card */}
-        <div className="bg-white rounded-sm shadow-xs p-4 sm:p-6 grid md:grid-cols-12 gap-6">
+        <div className="bg-white md:rounded-sm shadow-xs md:p-6 grid md:grid-cols-12 gap-4 md:gap-6">
           {/* Gallery */}
           <div className="md:col-span-5">
             <div
               onClick={() => setZoomed(true)}
-              className="aspect-square bg-gray-100 rounded overflow-hidden relative cursor-zoom-in border"
+              className="aspect-square bg-gray-100 md:rounded overflow-hidden relative cursor-zoom-in md:border"
             >
               <img
                 src={images[activeImg] || images[0]}
                 alt={product.name}
                 className="w-full h-full object-cover"
               />
+              <span className="absolute bottom-2 left-2 bg-black/55 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">
+                {activeImg + 1}/{images.length}
+              </span>
               <span className="absolute bottom-2 right-2 bg-black/50 text-white text-[11px] px-2 py-1 rounded flex items-center gap-1">
                 <ZoomIn className="w-3.5 h-3.5" /> Phóng to
               </span>
             </div>
             {images.length > 1 && (
-              <div className="flex gap-2 mt-2 overflow-x-auto">
+              <div className="flex gap-2 mt-2 px-3 md:px-0 overflow-x-auto scrollbar-none">
                 {images.map((img, i) => (
                   <button
                     key={i}
@@ -159,7 +162,7 @@ export function ProductDetailPage() {
           </div>
 
           {/* Info & Variant Selection */}
-          <div className="md:col-span-7 flex flex-col justify-between space-y-4">
+          <div className="md:col-span-7 px-3 pb-4 md:px-0 md:pb-0 flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 {shop.badgeText && (
@@ -284,19 +287,19 @@ export function ProductDetailPage() {
               🎁 Đặt qua App nhận ngay +500 Xu &amp; Freeship nội xã (Tích điểm đổi quà trực tiếp)
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-wrap gap-3 pt-2">
+            {/* Desktop Action Buttons */}
+            <div className="hidden md:flex flex-wrap gap-3 pt-2">
               <button
                 onClick={() => handleAddToCart(false)}
                 disabled={adding}
-                className="flex-1 min-w-[160px] border-2 border-[#ee4d2d] bg-orange-50 hover:bg-orange-100 text-[#ee4d2d] font-bold py-3 rounded flex items-center justify-center gap-2 text-sm cursor-pointer"
+                className="flex-1 min-w-[160px] min-h-[46px] border-2 border-[#ee4d2d] bg-orange-50 hover:bg-orange-100 text-[#ee4d2d] font-bold py-3 rounded flex items-center justify-center gap-2 text-sm cursor-pointer"
               >
                 <ShoppingCart className="w-4 h-4" /> Thêm Vào Giỏ Hàng
               </button>
               <button
                 onClick={() => handleAddToCart(true)}
                 disabled={adding}
-                className="flex-1 min-w-[160px] bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold py-3 rounded text-sm cursor-pointer"
+                className="flex-1 min-w-[160px] min-h-[46px] bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold py-3 rounded text-sm cursor-pointer"
               >
                 Mua Ngay
               </button>
@@ -493,6 +496,37 @@ export function ProductDetailPage() {
           )}
         </div>
       </main>
+
+      {/* Mobile Sticky 3-Button Action Bar (Shopee App Style) */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.08)]">
+        <div className="grid grid-cols-12 h-14">
+          <button
+            type="button"
+            onClick={handleChatNow}
+            className="col-span-3 flex flex-col items-center justify-center text-[#ee4d2d] border-r border-gray-200 text-[10px] font-bold cursor-pointer"
+          >
+            <MessageCircle className="w-5 h-5" />
+            <span>Chat ngay</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleAddToCart(false)}
+            disabled={adding}
+            className="col-span-4 bg-orange-50 text-[#ee4d2d] font-bold text-xs flex flex-col items-center justify-center cursor-pointer"
+          >
+            <ShoppingCart className="w-4 h-4 mb-0.5" />
+            <span>Thêm giỏ</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleAddToCart(true)}
+            disabled={adding}
+            className="col-span-5 bg-[#ee4d2d] text-white font-black text-sm flex items-center justify-center cursor-pointer"
+          >
+            MUA NGAY
+          </button>
+        </div>
+      </div>
 
       {/* Lightbox Zoom */}
       {zoomed && (

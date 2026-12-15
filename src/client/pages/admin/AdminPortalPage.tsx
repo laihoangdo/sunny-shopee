@@ -26,6 +26,8 @@ import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
 import { AdminCommunityPanel, AdminDriversPanel, AdminWebhookCard } from './AdminV2Panels';
 import { AdminPartnersPanel } from './AdminPartnersPanel';
+import { ResponsiveShell } from '../../components/ResponsiveShell';
+import { ResponsiveDataList } from '../../components/ResponsiveDataList';
 
 type AdminTab =
   | 'dashboard'
@@ -148,64 +150,41 @@ export function AdminPortalPage() {
     alert('Đã thêm địa giới hành chính mới!');
   };
 
+  const adminNavItems = [
+    { id: 'dashboard', label: 'Doanh thu Sàn & GMV', icon: LayoutDashboard },
+    { id: 'monetization', label: 'Gói Cước & Duyệt VietQR', icon: Crown },
+    { id: 'partners', label: 'Trưởng Trạm Vùng (40%)', icon: MapPin },
+    { id: 'shops', label: 'Quản lý Đại lý (KYC)', icon: Store },
+    { id: 'drivers', label: 'Shipper / Xe ôm Xã', icon: Bike },
+    { id: 'community', label: 'Kiểm duyệt Chợ Quê', icon: Newspaper },
+    { id: 'catalog', label: 'Danh mục & Banner', icon: Layers },
+    { id: 'vouchers', label: 'Voucher Trợ Giá Sàn', icon: Tag },
+    { id: 'locations', label: 'Địa giới 3 Cấp', icon: MapPin },
+    { id: 'disputes', label: 'Khiếu nại Đơn hàng', icon: AlertTriangle },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-[#f5f5f5]">
-      {/* Sidebar */}
-      <aside className="w-full md:w-64 bg-gray-900 text-gray-200 flex flex-col shrink-0">
-        <div className="p-4 border-b border-gray-800">
-          <div className="flex items-center justify-between">
-            <span className="font-black text-lg text-[#ee4d2d]">CHỢ XÃ ADMIN</span>
-            <span className="text-[10px] bg-[#ee4d2d] text-white px-2 py-0.5 rounded font-bold">
-              SAAS
-            </span>
-          </div>
-          <div className="text-xs text-gray-400 mt-1">{user?.fullName}</div>
-        </div>
-
-        <nav className="p-2 space-y-1 flex-1">
-          {[
-            { id: 'dashboard', label: 'Doanh thu Sàn & GMV', icon: LayoutDashboard },
-            { id: 'monetization', label: 'Gói Cước & Duyệt VietQR', icon: Crown },
-            { id: 'partners', label: 'Trưởng Trạm Vùng (40%)', icon: MapPin },
-            { id: 'shops', label: 'Quản lý Đại lý (KYC)', icon: Store },
-            { id: 'drivers', label: 'Shipper / Xe ôm Xã', icon: Bike },
-            { id: 'community', label: 'Kiểm duyệt Chợ Quê', icon: Newspaper },
-            { id: 'catalog', label: 'Danh mục & Banner', icon: Layers },
-            { id: 'vouchers', label: 'Voucher Trợ Giá Sàn', icon: Tag },
-            { id: 'locations', label: 'Địa giới 3 Cấp', icon: MapPin },
-            { id: 'disputes', label: 'Khiếu nại Đơn hàng', icon: AlertTriangle },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id as AdminTab)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-semibold transition cursor-pointer ${
-                  tab === item.id
-                    ? 'bg-[#ee4d2d] text-white'
-                    : 'text-gray-300 hover:bg-gray-800'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="px-2 pb-2">
-          <Link
-            to="/b2b-wholesale"
-            className="w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
-          >
-            <Boxes className="w-4 h-4" /> Quản Lý Chợ Sỉ B2B →
-          </Link>
-        </div>
-
-        <div className="p-3 border-t border-gray-800 space-y-2">
+    <ResponsiveShell
+      title="CHỢ XÃ ADMIN"
+      subtitle={user?.fullName}
+      badge="SAAS"
+      theme="dark"
+      navItems={adminNavItems}
+      activeId={tab}
+      onSelectNav={(id) => setTab(id as AdminTab)}
+      extraLinks={
+        <Link
+          to="/b2b-wholesale"
+          className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+        >
+          <Boxes className="w-4 h-4" /> Quản Lý Chợ Sỉ B2B →
+        </Link>
+      }
+      sidebarFooter={
+        <div className="space-y-2">
           <button
             onClick={openChat}
-            className="w-full bg-amber-500 hover:bg-amber-600 text-gray-950 font-bold py-2 rounded text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full min-h-[42px] bg-amber-500 hover:bg-amber-600 text-gray-950 font-bold py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <MessageCircle className="w-4 h-4" /> Chat Chốt Sale Đại Lý
           </button>
@@ -224,10 +203,38 @@ export function AdminPortalPage() {
             </button>
           </div>
         </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 p-4 sm:p-6 overflow-x-auto">
+      }
+      mobileQuickActions={[
+        {
+          id: 'dash',
+          label: 'Doanh thu',
+          icon: LayoutDashboard,
+          active: tab === 'dashboard',
+          onClick: () => setTab('dashboard'),
+        },
+        {
+          id: 'tx',
+          label: 'Duyệt QR',
+          icon: Crown,
+          active: tab === 'monetization',
+          onClick: () => setTab('monetization'),
+        },
+        {
+          id: 'partners',
+          label: 'Trưởng Trạm',
+          icon: MapPin,
+          active: tab === 'partners',
+          onClick: () => setTab('partners'),
+        },
+        {
+          id: 'shops',
+          label: 'Đại lý KYC',
+          icon: Store,
+          active: tab === 'shops',
+          onClick: () => setTab('shops'),
+        },
+      ]}
+    >
         {/* TAB 1: DASHBOARD */}
         {tab === 'dashboard' && dash && (
           <div className="space-y-5">
@@ -279,69 +286,73 @@ export function AdminPortalPage() {
           <div className="space-y-6">
             <h1 className="text-xl font-bold">Duyệt Thanh Toán VietQR & Quản Lý Gói Cước</h1>
 
-            {/* Transactions Table */}
-            <div className="bg-white rounded shadow-xs p-4">
-              <h2 className="font-bold text-sm mb-3">Giao Dịch Nâng Cấp Gói / Đẩy Top / Banner</h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-gray-50 border-b">
-                    <tr>
-                      <th className="p-2.5">Đại lý</th>
-                      <th className="p-2.5">Nội dung CK</th>
-                      <th className="p-2.5">Loại / Gói</th>
-                      <th className="p-2.5">Số tiền</th>
-                      <th className="p-2.5">Biên lai</th>
-                      <th className="p-2.5">Trạng thái</th>
-                      <th className="p-2.5 text-right">Duyệt</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {transactions.map((t) => (
-                      <tr key={t.id}>
-                        <td className="p-2.5 font-semibold">{t.shopName}</td>
-                        <td className="p-2.5 font-mono font-bold text-[#ee4d2d]">
-                          {t.transferContent}
-                        </td>
-                        <td className="p-2.5">{t.planName || `${t.txType} (+${t.boostQuantity} lượt)`}</td>
-                        <td className="p-2.5 font-bold">{formatVnd(t.amount)}</td>
-                        <td className="p-2.5">
-                          {t.receiptImageUrl ? (
-                            <a
-                              href={t.receiptImageUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-blue-600 underline"
-                            >
-                              Xem ảnh
-                            </a>
-                          ) : (
-                            <span className="text-gray-400">Chưa tải</span>
-                          )}
-                        </td>
-                        <td className="p-2.5 font-bold">{t.status}</td>
-                        <td className="p-2.5 text-right space-x-1">
-                          {t.status === 'PENDING' && (
-                            <>
-                              <button
-                                onClick={() => approveTx(t.id)}
-                                className="bg-emerald-600 text-white px-2.5 py-1 rounded font-bold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <Check className="w-3.5 h-3.5" /> Duyệt
-                              </button>
-                              <button
-                                onClick={() => rejectTx(t.id)}
-                                className="bg-red-600 text-white px-2.5 py-1 rounded font-bold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <X className="w-3.5 h-3.5" /> Từ chối
-                              </button>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {/* Transactions List (Desktop Table <-> Mobile Action Cards) */}
+            <div className="space-y-3">
+              <h2 className="font-bold text-sm">Giao Dịch Nâng Cấp Gói / Đẩy Top / Banner</h2>
+              <ResponsiveDataList
+                items={transactions}
+                emptyText="Chưa có giao dịch nào."
+                columns={[
+                  { key: 'shop', header: 'Đại lý', render: (t: any) => <span className="font-semibold">{t.shopName}</span> },
+                  { key: 'code', header: 'Nội dung CK', render: (t: any) => <span className="font-mono font-bold text-[#ee4d2d]">{t.transferContent}</span> },
+                  { key: 'type', header: 'Loại / Gói', render: (t: any) => t.planName || `${t.txType} (+${t.boostQuantity})` },
+                  { key: 'amt', header: 'Số tiền', render: (t: any) => <span className="font-bold">{formatVnd(t.amount)}</span> },
+                  { key: 'st', header: 'Trạng thái', render: (t: any) => <span className="font-bold">{t.status}</span> },
+                  {
+                    key: 'act',
+                    header: 'Duyệt',
+                    className: 'text-right space-x-1',
+                    render: (t: any) =>
+                      t.status === 'PENDING' ? (
+                        <>
+                          <button
+                            onClick={() => approveTx(t.id)}
+                            className="bg-emerald-600 text-white px-2.5 py-1 rounded font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" /> Duyệt
+                          </button>
+                          <button
+                            onClick={() => rejectTx(t.id)}
+                            className="bg-red-600 text-white px-2.5 py-1 rounded font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" /> Từ chối
+                          </button>
+                        </>
+                      ) : null,
+                  },
+                ]}
+                renderMobileCard={(t: any) => (
+                  <div className="bg-white rounded-xl p-3.5 shadow-xs border border-gray-100 space-y-2">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <div className="font-bold text-sm text-gray-900">{t.shopName}</div>
+                        <div className="font-mono text-xs font-bold text-[#ee4d2d]">{t.transferContent}</div>
+                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-100">{t.status}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-gray-600">{t.planName || t.txType}</span>
+                      <span className="font-black text-base text-[#ee4d2d]">{formatVnd(t.amount)}</span>
+                    </div>
+                    {t.status === 'PENDING' && (
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t">
+                        <button
+                          onClick={() => approveTx(t.id)}
+                          className="min-h-[42px] bg-emerald-600 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Check className="w-4 h-4" /> Duyệt Gói
+                        </button>
+                        <button
+                          onClick={() => rejectTx(t.id)}
+                          className="min-h-[42px] bg-red-600 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" /> Từ chối
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              />
             </div>
 
             {/* Create Plan */}
@@ -711,7 +722,6 @@ export function AdminPortalPage() {
             )}
           </div>
         )}
-      </main>
-    </div>
+      </ResponsiveShell>
   );
 }

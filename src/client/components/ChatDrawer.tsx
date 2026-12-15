@@ -13,6 +13,7 @@ import {
   FilePlus2,
   CheckCircle2,
   QrCode,
+  ArrowLeft,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
@@ -61,6 +62,7 @@ export function ChatDrawer() {
 
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [mobileShowList, setMobileShowList] = useState(false);
   const [text, setText] = useState('');
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -307,7 +309,7 @@ export function ChatDrawer() {
       {!isOpen && (
         <button
           onClick={openChat}
-          className="fixed bottom-5 right-5 z-40 bg-[#ee4d2d] hover:bg-[#d73211] text-white px-4 py-3 rounded-full shadow-lg flex items-center gap-2 font-semibold text-sm transition cursor-pointer"
+          className="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-30 bg-[#ee4d2d] hover:bg-[#d73211] text-white min-h-[46px] px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 font-semibold text-sm transition cursor-pointer"
         >
           <MessageCircle className="w-5 h-5" />
           <span>Chat</span>
@@ -315,28 +317,52 @@ export function ChatDrawer() {
       )}
 
       {isOpen && (
-        <div className="fixed bottom-4 right-4 z-50 w-[95vw] sm:w-[700px] h-[540px] bg-white rounded-lg shadow-2xl border border-gray-200 flex flex-col overflow-hidden">
-          <div className="shopee-gradient text-white px-4 py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2 font-bold text-sm">
-              <MessageCircle className="w-4 h-4" />
-              <span>Chat Chợ Xã V2 (Ghi Âm • Ảnh Đi Chợ • Chốt Đơn Nhanh)</span>
+        <div className="fixed inset-0 md:inset-auto md:bottom-4 md:right-4 z-50 w-full md:w-[700px] h-[100dvh] md:h-[550px] bg-white md:rounded-t-xl md:rounded-b-lg shadow-2xl md:border border-gray-200 flex flex-col overflow-hidden">
+          <div className="shopee-gradient text-white px-3 md:px-4 py-2.5 pt-safe flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 font-bold text-sm min-w-0">
+              {!mobileShowList && activeConv ? (
+                <button
+                  type="button"
+                  onClick={() => setMobileShowList(true)}
+                  className="md:hidden min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full hover:bg-white/20 cursor-pointer shrink-0"
+                  aria-label="Danh sách hội thoại"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+              ) : (
+                <MessageCircle className="w-4 h-4 shrink-0" />
+              )}
+              <span className="truncate">
+                {!mobileShowList && activeConv ? activeConv.peerName : 'Chat Chợ Xã (Ghi Âm • Chốt Đơn)'}
+              </span>
             </div>
-            <button onClick={closeChat} className="hover:bg-white/20 p-1 rounded cursor-pointer">
-              <X className="w-4 h-4" />
+            <button
+              onClick={closeChat}
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center hover:bg-white/20 rounded-full cursor-pointer shrink-0"
+              aria-label="Đóng chat"
+            >
+              <X className="w-5 h-5" />
             </button>
           </div>
 
           <div className="flex-1 flex min-h-0">
-            {/* Sidebar */}
-            <div className="w-40 sm:w-52 border-r border-gray-200 overflow-y-auto bg-gray-50">
+            {/* Sidebar (Full-width on mobile when mobileShowList, fixed left on Desktop) */}
+            <div
+              className={`${
+                mobileShowList || !activeConv ? 'flex' : 'hidden md:flex'
+              } w-full md:w-52 flex-col border-r border-gray-200 overflow-y-auto bg-gray-50`}
+            >
               {conversations.length === 0 ? (
                 <div className="p-4 text-xs text-gray-500 text-center">Chưa có hội thoại.</div>
               ) : (
                 conversations.map((conv) => (
                   <button
                     key={conv.id}
-                    onClick={() => setActiveConversationId(conv.id)}
-                    className={`w-full text-left px-3 py-2.5 border-b border-gray-100 hover:bg-white transition cursor-pointer ${
+                    onClick={() => {
+                      setActiveConversationId(conv.id);
+                      setMobileShowList(false);
+                    }}
+                    className={`w-full min-h-[56px] text-left px-3 py-2.5 border-b border-gray-100 hover:bg-white transition cursor-pointer ${
                       conv.id === activeConversationId ? 'bg-white border-l-4 border-l-[#ee4d2d]' : ''
                     }`}
                   >
@@ -356,8 +382,12 @@ export function ChatDrawer() {
               )}
             </div>
 
-            {/* Active Panel */}
-            <div className="flex-1 flex flex-col min-w-0 bg-white">
+            {/* Active Chat Panel */}
+            <div
+              className={`${
+                !mobileShowList && activeConv ? 'flex' : 'hidden md:flex'
+              } flex-1 flex-col min-w-0 bg-white`}
+            >
               {activeConv ? (
                 <>
                   <div className="px-3 py-2 border-b text-xs font-semibold text-gray-800 bg-gray-50 flex items-center justify-between gap-2">
@@ -527,13 +557,13 @@ export function ChatDrawer() {
 
                   <form
                     onSubmit={handleSendText}
-                    className="p-2 border-t border-gray-200 flex items-center gap-1.5"
+                    className="p-2 pb-safe border-t border-gray-200 flex items-center gap-1.5 bg-white shrink-0"
                   >
                     <label
-                      className="p-2 text-gray-500 hover:text-[#ee4d2d] cursor-pointer"
+                      className="min-h-[42px] min-w-[42px] flex items-center justify-center text-gray-500 hover:text-[#ee4d2d] cursor-pointer shrink-0"
                       title="Chụp/Gửi ảnh danh sách đi chợ (R2)"
                     >
-                      <ImageIcon className="w-4 h-4" />
+                      <ImageIcon className="w-5 h-5" />
                       <input
                         type="file"
                         accept="image/*"
@@ -545,14 +575,14 @@ export function ChatDrawer() {
                     <button
                       type="button"
                       onClick={toggleVoiceRecording}
-                      className={`p-2 rounded-full cursor-pointer ${
+                      className={`min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full cursor-pointer shrink-0 ${
                         recording
                           ? 'bg-red-600 text-white animate-pulse'
                           : 'text-gray-500 hover:text-[#ee4d2d]'
                       }`}
                       title={recording ? 'Dừng & gửi ghi âm' : 'Ghi âm giọng nói đặt hàng'}
                     >
-                      {recording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                      {recording ? <Square className="w-4 h-4" /> : <Mic className="w-5 h-5" />}
                     </button>
                     <input
                       type="text"
@@ -560,16 +590,16 @@ export function ChatDrawer() {
                       onChange={(e) => setText(e.target.value)}
                       placeholder={
                         recording
-                          ? 'Đang ghi âm... bấm nút đỏ để gửi'
+                          ? 'Đang ghi âm...'
                           : uploading
-                            ? 'Đang tải tệp lên R2...'
+                            ? 'Đang tải...'
                             : 'Nhập tin nhắn...'
                       }
-                      className="flex-1 text-xs border rounded-full px-3 py-2 outline-none focus:border-[#ee4d2d]"
+                      className="flex-1 min-w-0 min-h-[42px] text-sm border rounded-full px-3.5 py-2 outline-none focus:border-[#ee4d2d]"
                     />
                     <button
                       type="submit"
-                      className="bg-[#ee4d2d] hover:bg-[#d73211] text-white p-2 rounded-full cursor-pointer"
+                      className="min-h-[42px] min-w-[42px] flex items-center justify-center bg-[#ee4d2d] hover:bg-[#d73211] text-white rounded-full cursor-pointer shrink-0"
                     >
                       <Send className="w-4 h-4" />
                     </button>
