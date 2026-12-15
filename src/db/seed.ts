@@ -18,6 +18,10 @@ async function generateSeedSql() {
   const lines: string[] = [
     '-- Seed data V2 for Chợ Xã Hyper-Local Super Marketplace',
     'PRAGMA foreign_keys = OFF;',
+    'DELETE FROM local_services;',
+    'DELETE FROM partner_payouts;',
+    'DELETE FROM partner_commissions;',
+    'DELETE FROM regional_partners;',
     'DELETE FROM shop_loyalty;',
     'DELETE FROM community_posts;',
     'DELETE FROM master_catalog;',
@@ -102,6 +106,7 @@ async function generateSeedSql() {
     { id: 4, email: 'user1@san.vn', fullName: 'Lê Minh Tuấn', phone: '0909112233', role: 'USER', p: 1, d: 1, w: 1, addr: 'Xóm 3, Thôn Đản Dị, Xã Uy Nỗ', pts: 5000, driver: 'NONE' },
     { id: 5, email: 'shipper1@san.vn', fullName: 'Phạm Văn Hùng (Shipper Xã Uy Nỗ)', phone: '0966554433', role: 'DRIVER', p: 1, d: 1, w: 1, addr: 'Đội Xe Ôm Công Nghệ Xã Uy Nỗ', pts: 0, driver: 'APPROVED' },
     { id: 6, email: 'nhanvien1@san.vn', fullName: 'Hoàng Thị Mai (Thu Ngân Tạp Hóa Hạnh Phúc)', phone: '0933221100', role: 'STAFF', p: 1, d: 1, w: 1, addr: 'Thôn Phúc Lộc, Xã Uy Nỗ', pts: 0, driver: 'NONE' },
+    { id: 7, email: 'truongtram@san.vn', fullName: 'Nguyễn Quốc Bảo (Trưởng Trạm Huyện Đông Anh)', phone: '0989123456', role: 'SUB_ADMIN', p: 1, d: 1, w: 1, addr: 'Thị trấn Đông Anh, Huyện Đông Anh', pts: 0, driver: 'NONE' },
   ];
   for (const u of users) {
     lines.push(
@@ -121,12 +126,12 @@ async function generateSeedSql() {
     );
   }
 
-  // 6. Shops
+  // 6. Shops (linked to Regional Partner #1 + legal accepted + QR stats)
   lines.push(
-    `INSERT INTO shops (id, owner_id, name, slug, description, phone, logo_url, province_id, district_id, ward_id, address_detail, plan_id, plan_expires_at, max_products, boost_credits, broadcast_credits, wallet_balance, package_tier, is_pinned, badge_text, shipping_fee_ward, shipping_fee_district, response_rate, rating_avg, kyc_status, bank_id, bank_account, bank_account_name, created_at) VALUES (1, 2, 'Tạp Hóa Hạnh Phúc - Uy Nỗ', 'tap-hoa-hanh-phuc-uy-no', 'Chuyên gạo ngon, nước mắm, sữa tươi, đồ gia dụng thiết yếu giao nhanh 15 phút trong xã Uy Nỗ & Đông Anh.', '0912345678', 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=200&q=80', 1, 1, 1, 'Số 28 Thôn Phúc Lộc, Xã Uy Nỗ', 2, ${now + 25 * day}, 100, 12, 6, 850000, 1, 0, 'Đại lý Uy tín', 8000, 15000, 99, 4.9, 'APPROVED', 'MB', '0912345678', 'NGUYEN THI HANH', ${now - 20 * day});`
+    `INSERT INTO shops (id, owner_id, name, slug, description, phone, logo_url, province_id, district_id, ward_id, address_detail, plan_id, plan_expires_at, max_products, boost_credits, broadcast_credits, wallet_balance, package_tier, is_pinned, badge_text, shipping_fee_ward, shipping_fee_district, response_rate, rating_avg, kyc_status, bank_id, bank_account, bank_account_name, partner_id, qr_scans_count, qr_orders_count, legal_accepted_at, created_at) VALUES (1, 2, 'Tạp Hóa Hạnh Phúc - Uy Nỗ', 'tap-hoa-hanh-phuc-uy-no', 'Chuyên gạo ngon, nước mắm, sữa tươi, đồ gia dụng thiết yếu giao nhanh 15 phút trong xã Uy Nỗ & Đông Anh.', '0912345678', 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=200&q=80', 1, 1, 1, 'Số 28 Thôn Phúc Lộc, Xã Uy Nỗ', 2, ${now + 25 * day}, 100, 12, 6, 850000, 1, 0, 'Đại lý Uy tín', 8000, 15000, 99, 4.9, 'APPROVED', 'MB', '0912345678', 'NGUYEN THI HANH', 1, 48, 12, ${now - 20 * day}, ${now - 20 * day});`
   );
   lines.push(
-    `INSERT INTO shops (id, owner_id, name, slug, description, phone, logo_url, province_id, district_id, ward_id, address_detail, plan_id, plan_expires_at, max_products, boost_credits, broadcast_credits, wallet_balance, package_tier, is_pinned, badge_text, shipping_fee_ward, shipping_fee_district, response_rate, rating_avg, kyc_status, bank_id, bank_account, bank_account_name, created_at) VALUES (2, 3, 'Siêu Thị Mini Cổ Loa Mart', 'sieu-thi-mini-co-loa-mart', 'Đại lý phân phối bia nước ngọt, đồ ăn vặt, hóa mỹ phẩm giá sỉ tận nhà tại Cổ Loa & toàn Huyện Đông Anh.', '0977654321', 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=200&q=80', 1, 1, 2, 'Cổng Chợ Sa, Xã Cổ Loa', 3, ${now + 28 * day}, -1, 25, 18, 1200000, 2, 1, 'Độc Quyền Xã', 10000, 18000, 97, 4.8, 'APPROVED', 'VCB', '0977654321', 'TRAN VAN MINH', ${now - 18 * day});`
+    `INSERT INTO shops (id, owner_id, name, slug, description, phone, logo_url, province_id, district_id, ward_id, address_detail, plan_id, plan_expires_at, max_products, boost_credits, broadcast_credits, wallet_balance, package_tier, is_pinned, badge_text, shipping_fee_ward, shipping_fee_district, response_rate, rating_avg, kyc_status, bank_id, bank_account, bank_account_name, partner_id, qr_scans_count, qr_orders_count, legal_accepted_at, created_at) VALUES (2, 3, 'Siêu Thị Mini Cổ Loa Mart', 'sieu-thi-mini-co-loa-mart', 'Đại lý phân phối bia nước ngọt, đồ ăn vặt, hóa mỹ phẩm giá sỉ tận nhà tại Cổ Loa & toàn Huyện Đông Anh.', '0977654321', 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=200&q=80', 1, 1, 2, 'Cổng Chợ Sa, Xã Cổ Loa', 3, ${now + 28 * day}, -1, 25, 18, 1200000, 2, 1, 'Độc Quyền Xã', 10000, 18000, 97, 4.8, 'APPROVED', 'VCB', '0977654321', 'TRAN VAN MINH', 1, 74, 19, ${now - 18 * day}, ${now - 18 * day});`
   );
 
   // Shop Staff (nhanvien1@san.vn works for Shop 1)
@@ -211,6 +216,9 @@ async function generateSeedSql() {
   );
   lines.push(
     `INSERT INTO vouchers (id, code, title, scope, shop_id, province_id, district_id, discount_type, discount_value, max_discount, min_order_value, usage_limit, used_count, starts_at, ends_at, is_active) VALUES (2, 'HANHPHUC10K', 'Tạp Hóa Hạnh Phúc giảm 10K đơn từ 100K', 'SHOP', 1, 1, 1, 'FIXED', 10000, 10000, 100000, 200, 12, ${now - 5 * day}, ${now + 30 * day}, 1);`
+  );
+  lines.push(
+    `INSERT INTO vouchers (id, code, title, scope, shop_id, province_id, district_id, discount_type, discount_value, max_discount, min_order_value, usage_limit, used_count, starts_at, ends_at, is_active) VALUES (3, 'CHAOXOM', 'Quét mã QR tại quầy giảm ngay 12K cho đơn đầu tiên!', 'PLATFORM', NULL, 1, 1, 'FIXED', 12000, 12000, 80000, 1000, 15, ${now - 5 * day}, ${now + 60 * day}, 1);`
   );
 
   // 12. Sample Orders (1 completed + 1 WAITING_DRIVER for Shipper Xã testing)
@@ -314,6 +322,33 @@ async function generateSeedSql() {
   lines.push(
     `INSERT INTO shop_loyalty (id, shop_id, user_id, orders_count, total_spent, reward_voucher_code, updated_at) VALUES (1, 1, 4, 3, 650000, 'HANHPHUC10K', ${now - 2 * day});`
   );
+
+  // ==================== V3 SEED DATA ====================
+
+  // 21. Regional Partner (Trưởng Trạm Huyện Đông Anh - 40% commission)
+  lines.push(
+    `INSERT INTO regional_partners (id, user_id, province_id, district_id, ward_id, commission_rate, wallet_balance, bank_info, status, created_at) VALUES (1, 7, 1, 1, NULL, 0.4, 279200, 'MB - 0989123456 - NGUYEN QUOC BAO', 'ACTIVE', ${now - 25 * day});`
+  );
+  lines.push(
+    `INSERT INTO partner_commissions (id, partner_id, shop_id, transaction_id, gross_amount, commission_amount, status, created_at) VALUES (1, 1, 1, 1, 199000, 79600, 'SETTLED', ${now - 10 * day});`
+  );
+  lines.push(
+    `INSERT INTO partner_commissions (id, partner_id, shop_id, transaction_id, gross_amount, commission_amount, status, created_at) VALUES (2, 1, 2, 2, 499000, 199600, 'SETTLED', ${now - 5 * day});`
+  );
+
+  // 22. Local Services ("Gọi Thợ Xã" - 5 realistic services)
+  const services = [
+    { id: 1, providerId: 2, wardId: 1, cat: 'SUA_DIEN_NUOC', title: 'Thợ Sửa Điện Nước 24/7 — Có Mặt Sau 15 Phút Tại Uy Nỗ & Đông Anh', desc: 'Chuyên xử lý chập điện, vỡ ống nước âm tường, lắp đặt bình nóng lạnh, máy bơm nước. Bảo hành 12 tháng.', price: 100000, phone: '0987654321', img: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=600&q=80', pro: 1, calls: 42 },
+    { id: 2, providerId: 3, wardId: 2, cat: 'DIEN_LANH', title: 'Bảo Dưỡng, Nạp Gas & Sửa Điều Hòa Tận Nhà Giá Bình Dân', desc: 'Vệ sinh điều hòa 120k/máy, sửa tủ lạnh, máy giặt cửa ngang. Thợ tay nghề 10 năm tại Cổ Loa.', price: 120000, phone: '0977112233', img: 'https://images.unsplash.com/photo-1581092921461-eab62e97a780?w=600&q=80', pro: 1, calls: 31 },
+    { id: 3, providerId: 5, wardId: 1, cat: 'XE_TAI_CHO_HANG', title: 'Xe Tải 1.25 Tấn Chở Hàng, Chuyển Nhà, Chở Vật Liệu Quanh Huyện', desc: 'Nhận chạy chuyến gần trong xã Uy Nỗ, Đông Anh đi nội thành Hà Nội giá rẻ, có bốc xếp.', price: 250000, phone: '0966554433', img: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=600&q=80', pro: 0, calls: 15 },
+    { id: 4, providerId: 4, wardId: 1, cat: 'NAU_CO', title: 'Nhận Nấu Cỗ Đám Giỗ, Liên Hoan, Cưới Hỏi Tại Gia Chuẩn Vị Quê', desc: 'Thực đơn từ 850k/mâm 6 người, nguyên liệu tươi sống chọn buổi sáng, phục vụ bát đũa trọn gói.', price: 850000, phone: '0909887766', img: 'https://images.unsplash.com/photo-1555244162-803834f70033?w=600&q=80', pro: 0, calls: 9 },
+    { id: 5, providerId: 5, wardId: 2, cat: 'SUA_XE', title: 'Cứu Hộ & Vá Săm Xe Máy Lưu Động Xã Cổ Loa - Uy Nỗ', desc: 'Thủng lốp, chết máy dọc đường gọi là có mặt ngay trong 10 phút, thay ắc quy tận nhà.', price: 50000, phone: '0911223344', img: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=600&q=80', pro: 0, calls: 23 },
+  ];
+  for (const sv of services) {
+    lines.push(
+      `INSERT INTO local_services (id, provider_id, province_id, district_id, ward_id, category, title, description, price_from, phone, images_json, is_verified_pro, plan_expires_at, rating, call_count, status, created_at) VALUES (${sv.id}, ${sv.providerId}, 1, 1, ${sv.wardId}, ${esc(sv.cat)}, ${esc(sv.title)}, ${esc(sv.desc)}, ${sv.price}, ${esc(sv.phone)}, ${esc(JSON.stringify([sv.img]))}, ${sv.pro}, ${sv.pro ? now + 28 * day : 'NULL'}, 4.9, ${sv.calls}, 'ACTIVE', ${now - 4 * day});`
+    );
+  }
 
   const scriptsDir = path.resolve(process.cwd(), 'scripts');
   fs.mkdirSync(scriptsDir, { recursive: true });

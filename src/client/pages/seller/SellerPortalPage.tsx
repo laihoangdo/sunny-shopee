@@ -298,12 +298,20 @@ export function SellerPortalPage() {
             );
           })}
           {!isStaff && (
-            <Link
-              to="/b2b-wholesale"
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition mt-2"
-            >
-              <Boxes className="w-4 h-4" /> Nhập Hàng Chợ Sỉ B2B →
-            </Link>
+            <>
+              <Link
+                to="/seller/qr-poster"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-bold text-[#ee4d2d] bg-orange-50 hover:bg-orange-100 transition mt-2"
+              >
+                <QrCode className="w-4 h-4" /> In Tờ Rơi QR Dán Quầy →
+              </Link>
+              <Link
+                to="/b2b-wholesale"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition mt-1"
+              >
+                <Boxes className="w-4 h-4" /> Nhập Hàng Chợ Sỉ B2B →
+              </Link>
+            </>
           )}
         </nav>
 
@@ -374,6 +382,43 @@ export function SellerPortalPage() {
                   {dash.stats.boostCredits} lượt
                 </div>
               </div>
+            </div>
+
+            {/* Mandatory Legal Commitment Banner */}
+            {!dash.shop?.legalAcceptedAt && (
+              <div className="bg-red-50 border border-red-300 rounded p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-red-900">
+                  <strong>⚖️ Cam kết Nguồn gốc Hàng hóa &amp; Tuân thủ Pháp luật (Bắt buộc):</strong>{' '}
+                  Đại lý cam kết chỉ kinh doanh hàng hóa rõ nguồn gốc, đảm bảo vệ sinh an toàn thực phẩm và chịu trách nhiệm trực tiếp với người tiêu dùng.
+                </div>
+                <button
+                  onClick={async () => {
+                    await apiFetch('/api/seller/accept-legal', { method: 'POST' });
+                    alert('Đã xác nhận Cam kết Pháp lý! Bạn có thể đăng bán sản phẩm ngay.');
+                    loadAll();
+                  }}
+                  className="bg-red-600 text-white px-4 py-2 rounded text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Tôi Đồng Ý &amp; Xác Nhận
+                </button>
+              </div>
+            )}
+
+            {/* QR Counter Poster Metrics */}
+            <div className="bg-white p-4 rounded shadow-xs flex flex-wrap items-center justify-between gap-3 border-l-4 border-indigo-500">
+              <div className="text-xs">
+                <div className="font-bold text-sm text-gray-900">Hiệu quả Tờ rơi QR Dán Tại Quầy</div>
+                <div className="text-gray-600 mt-0.5">
+                  Lượt khách quét mã QR: <strong className="text-[#ee4d2d]">{dash.shop?.qrScansCount || 0}</strong> • Đơn hàng phát sinh từ QR:{' '}
+                  <strong className="text-emerald-700">{dash.shop?.qrOrdersCount || 0} đơn</strong>
+                </div>
+              </div>
+              <Link
+                to="/seller/qr-poster"
+                className="bg-indigo-600 text-white px-4 py-2 rounded text-xs font-bold flex items-center gap-1.5"
+              >
+                <QrCode className="w-4 h-4" /> Thiết Kế &amp; In Poster QR
+              </Link>
             </div>
 
             {/* Quota Card */}

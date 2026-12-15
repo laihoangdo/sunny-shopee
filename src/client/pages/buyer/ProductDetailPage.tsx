@@ -279,6 +279,11 @@ export function ProductDetailPage() {
               </div>
             </div>
 
+            {/* V3 Anti-Leakage In-App Reward Badge */}
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold px-3 py-2 rounded flex items-center gap-2">
+              🎁 Đặt qua App nhận ngay +500 Xu &amp; Freeship nội xã (Tích điểm đổi quà trực tiếp)
+            </div>
+
             {/* Action Buttons */}
             <div className="flex flex-wrap gap-3 pt-2">
               <button
@@ -413,12 +418,23 @@ export function ProductDetailPage() {
             >
               <MessageCircle className="w-4 h-4" /> Chat Ngay
             </button>
-            <a
-              href={`tel:${shop.phone}`}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded text-xs font-semibold flex items-center gap-1.5"
-            >
-              <Phone className="w-4 h-4" /> {shop.phone}
-            </a>
+            {shop.phoneUnlocked ? (
+              <a
+                href={`tel:${shop.phone}`}
+                className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Phone className="w-4 h-4" /> {shop.phone}
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleChatNow}
+                className="border border-gray-300 bg-gray-50 text-gray-600 px-4 py-2 rounded text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                title="Đặt hàng hoặc Chat qua App để mở khóa số điện thoại đầy đủ"
+              >
+                <Phone className="w-4 h-4" /> {shop.phone} (Chat để mở khóa)
+              </button>
+            )}
             <Link
               to={`/shop/${shop.id}`}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded text-xs font-semibold flex items-center gap-1.5"

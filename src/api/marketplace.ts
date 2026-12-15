@@ -4,9 +4,11 @@ import type { AppEnv } from '../types';
 import {
   banners,
   categories,
+  conversations,
   districts,
   getDb,
   keywordBids,
+  orders,
   products,
   productVariants,
   provinces,
@@ -17,6 +19,7 @@ import {
   wards,
 } from '../db';
 import { getHomeCache, setHomeCache } from '../lib/cache';
+import { maskPhone } from '../lib/revenueShare';
 
 const marketplace = new Hono<AppEnv>();
 
@@ -362,6 +365,29 @@ marketplace.get('/products/:id', async (c) => {
       ),
   ]);
 
+  // V3 Anti-Leakage: Unlock full shop phone only if user has ordered or chatted with this shop (or is shop owner/admin)
+  const viewer = c.get('user');
+  let phoneUnlocked = false;
+  if (viewer) {
+    if (viewer.role === 'ADMIN' || viewer.shopId === prod.shop.id) {
+      phoneUnlocked = true;
+    } else {
+      const [hasOrder, hasChat] = await Promise.all([
+        db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(and(eq(orders.userId, viewer.id), eq(orders.shopId, prod.shop.id)))
+          .limit(1),
+        db
+          .select({ id: conversations.id })
+          .from(conversations)
+          .where(and(eq(conversations.userId, viewer.id), eq(conversations.shopId, prod.shop.id)))
+          .limit(1),
+      ]);
+      phoneUnlocked = hasOrder.length > 0 || hasChat.length > 0;
+    }
+  }
+
   return c.json({
     product: {
       ...prod.product,
@@ -378,6 +404,8 @@ marketplace.get('/products/:id', async (c) => {
     variants,
     shop: {
       ...prod.shop,
+      phone: phoneUnlocked ? prod.shop.phone : maskPhone(prod.shop.phone),
+      phoneUnlocked,
       wardName: prod.wardName,
       districtName: prod.districtName,
       provinceName: prod.provinceName,
@@ -430,9 +458,33 @@ marketplace.get('/shops/:id', async (c) => {
       ),
   ]);
 
+  const viewer = c.get('user');
+  let phoneUnlocked = false;
+  if (viewer) {
+    if (viewer.role === 'ADMIN' || viewer.shopId === shopRow.shop.id) {
+      phoneUnlocked = true;
+    } else {
+      const [hasOrder, hasChat] = await Promise.all([
+        db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(and(eq(orders.userId, viewer.id), eq(orders.shopId, shopRow.shop.id)))
+          .limit(1),
+        db
+          .select({ id: conversations.id })
+          .from(conversations)
+          .where(and(eq(conversations.userId, viewer.id), eq(conversations.shopId, shopRow.shop.id)))
+          .limit(1),
+      ]);
+      phoneUnlocked = hasOrder.length > 0 || hasChat.length > 0;
+    }
+  }
+
   return c.json({
     shop: {
       ...shopRow.shop,
+      phone: phoneUnlocked ? shopRow.shop.phone : maskPhone(shopRow.shop.phone),
+      phoneUnlocked,
       wardName: shopRow.wardName,
       districtName: shopRow.districtName,
       provinceName: shopRow.provinceName,

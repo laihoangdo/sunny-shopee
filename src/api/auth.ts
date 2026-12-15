@@ -11,6 +11,7 @@ const auth = new Hono<AppEnv>();
 
 function getRedirectPath(role: string): string {
   if (role === 'ADMIN') return '/admin';
+  if (role === 'SUB_ADMIN') return '/partner';
   if (role === 'VENDOR' || role === 'STAFF') return '/seller';
   if (role === 'DRIVER') return '/driver';
   return '/';

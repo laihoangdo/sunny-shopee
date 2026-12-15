@@ -26,7 +26,9 @@ export function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<'COD' | 'VIETQR' | 'CREDIT_BOOK'>('COD');
   const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false);
   const [eligibleCreditShops, setEligibleCreditShops] = useState<number[]>([]);
-  const [platformVoucherCode, setPlatformVoucherCode] = useState('');
+  const [platformVoucherCode, setPlatformVoucherCode] = useState(
+    () => localStorage.getItem('choxa_qr_voucher') || ''
+  );
   const [shopVoucherCodes, setShopVoucherCodes] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -85,9 +87,12 @@ export function CheckoutPage() {
           useLoyaltyPoints,
           platformVoucherCode,
           shopVoucherCodes,
+          referralSource: localStorage.getItem('choxa_qr_ref') || undefined,
           note,
         }),
       });
+      localStorage.removeItem('choxa_qr_ref');
+      localStorage.removeItem('choxa_qr_voucher');
       setPlacedOrders(res.orders);
       await refreshCart();
     } catch (err: any) {

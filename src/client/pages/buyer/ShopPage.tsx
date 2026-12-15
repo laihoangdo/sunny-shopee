@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Award, MapPin, MessageCircle, Phone, Tag } from 'lucide-react';
 import { ShopeeHeader } from '../../components/ShopeeHeader';
 import { ProductCard } from '../../components/ProductCard';
@@ -9,6 +9,7 @@ import { useChat } from '../../context/ChatContext';
 
 export function ShopPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { openChatWithShop } = useChat();
@@ -16,7 +17,13 @@ export function ShopPage() {
 
   useEffect(() => {
     apiFetch<any>(`/api/marketplace/shops/${id}`).then(setData).catch(() => {});
-  }, [id]);
+    if (searchParams.get('ref') === 'qr_store' && id) {
+      apiFetch(`/api/shops/${id}/qr-scan`, { method: 'POST' }).catch(() => {});
+      localStorage.setItem('choxa_qr_ref', 'qr_store');
+      const v = searchParams.get('voucher');
+      if (v) localStorage.setItem('choxa_qr_voucher', v);
+    }
+  }, [id, searchParams]);
 
   if (!data?.shop) {
     return (

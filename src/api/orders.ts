@@ -68,6 +68,7 @@ ordersApi.post('/checkout', async (c) => {
     useLoyaltyPoints?: boolean;
     platformVoucherCode?: string;
     shopVoucherCodes?: Record<string, string>; // shopId -> voucherCode
+    referralSource?: string;
     note?: string;
   }>();
 
@@ -264,10 +265,18 @@ ordersApi.post('/checkout', async (c) => {
         wardId: body.wardId,
         addressDetail: body.addressDetail.trim(),
         note: body.note?.trim() || null,
+        referralSource: body.referralSource || null,
         createdAt: now,
         updatedAt: now,
       })
       .returning();
+
+    if (body.referralSource === 'qr_store') {
+      await db
+        .update(shops)
+        .set({ qrOrdersCount: sql`${shops.qrOrdersCount} + 1` })
+        .where(eq(shops.id, shopId));
+    }
 
     // Record into Local Credit Book if paymentMethod === 'CREDIT_BOOK'
     if (body.paymentMethod === 'CREDIT_BOOK') {

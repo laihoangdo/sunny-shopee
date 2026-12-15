@@ -471,8 +471,13 @@ export function HomePage() {
         </section>
       </main>
 
-      <footer className="bg-white border-t mt-10 py-6 text-center text-xs text-gray-500">
-        © 2026 Chợ Xã — Nền tảng TMĐT Bản Địa Hóa trên Cloudflare Workers + D1 + R2
+      <footer className="bg-white border-t mt-10 py-6 px-4 text-center space-y-1.5">
+        <div className="text-xs font-bold text-gray-700">
+          © 2026 Chợ Xã V3 — Nền tảng TMĐT Bản Địa Hóa trên Cloudflare Workers + D1 + R2 + KV
+        </div>
+        <p className="text-[11px] text-gray-500 max-w-3xl mx-auto">
+          Nền tảng phần mềm kết nối thương mại & quảng cáo địa phương (SaaS). Giao dịch hàng hóa thực hiện trực tiếp giữa Người mua và Hộ kinh doanh/Đại lý địa phương.
+        </p>
       </footer>
     </div>
   );

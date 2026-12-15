@@ -17,6 +17,8 @@ import {
   Bike,
   Boxes,
   Coins,
+  Wrench,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocationArea } from '../context/LocationContext';
@@ -110,9 +112,17 @@ export function ShopeeHeader({
               </span>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
+            <Link to="/services" className="inline-flex items-center gap-1 hover:underline font-bold text-yellow-200">
+              <Wrench className="w-3.5 h-3.5" /> Gọi Thợ Xã
+            </Link>
             <Link to="/community" className="inline-flex items-center gap-1 hover:underline font-medium">
               <Newspaper className="w-3.5 h-3.5 text-yellow-200" /> Chợ Quê
             </Link>
+            {user?.role === 'SUB_ADMIN' && (
+              <Link to="/partner" className="inline-flex items-center gap-1 bg-indigo-500 text-white font-semibold px-2 py-0.5 rounded">
+                <Users className="w-3.5 h-3.5" /> Trưởng Trạm
+              </Link>
+            )}
             <Link to="/seller" className="hidden md:inline-flex items-center gap-1 hover:underline">
               <Store className="w-3.5 h-3.5" /> Kênh Đại Lý
             </Link>

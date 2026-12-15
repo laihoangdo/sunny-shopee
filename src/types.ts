@@ -1,4 +1,4 @@
-export type UserRole = 'USER' | 'VENDOR' | 'ADMIN' | 'DRIVER' | 'STAFF';
+export type UserRole = 'USER' | 'VENDOR' | 'ADMIN' | 'DRIVER' | 'STAFF' | 'SUB_ADMIN';
 
 export interface AuthUser {
   id: number;
@@ -14,6 +14,7 @@ export interface AuthUser {
   checkinStreak?: number;
   lastCheckinAt?: number | null;
   shopId?: number | null;
+  partnerId?: number | null;
   staffPermissions?: string[];
 }
 

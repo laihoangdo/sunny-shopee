@@ -25,10 +25,12 @@ import { useChat } from '../../context/ChatContext';
 import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
 import { AdminCommunityPanel, AdminDriversPanel, AdminWebhookCard } from './AdminV2Panels';
+import { AdminPartnersPanel } from './AdminPartnersPanel';
 
 type AdminTab =
   | 'dashboard'
   | 'monetization'
+  | 'partners'
   | 'shops'
   | 'drivers'
   | 'community'
@@ -164,6 +166,7 @@ export function AdminPortalPage() {
           {[
             { id: 'dashboard', label: 'Doanh thu Sàn & GMV', icon: LayoutDashboard },
             { id: 'monetization', label: 'Gói Cước & Duyệt VietQR', icon: Crown },
+            { id: 'partners', label: 'Trưởng Trạm Vùng (40%)', icon: MapPin },
             { id: 'shops', label: 'Quản lý Đại lý (KYC)', icon: Store },
             { id: 'drivers', label: 'Shipper / Xe ôm Xã', icon: Bike },
             { id: 'community', label: 'Kiểm duyệt Chợ Quê', icon: Newspaper },
@@ -261,6 +264,9 @@ export function AdminPortalPage() {
             />
           </div>
         )}
+
+        {/* TAB V3: REGIONAL PARTNERS (SUB_ADMIN) */}
+        {tab === 'partners' && <AdminPartnersPanel />}
 
         {/* TAB V2: DRIVERS */}
         {tab === 'drivers' && <AdminDriversPanel />}

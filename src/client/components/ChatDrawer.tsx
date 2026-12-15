@@ -31,7 +31,7 @@ interface ConversationItem {
 interface ChatMessage {
   id: number;
   senderId: number;
-  senderRole: 'USER' | 'VENDOR' | 'ADMIN' | 'DRIVER' | 'STAFF';
+  senderRole: 'USER' | 'VENDOR' | 'ADMIN' | 'DRIVER' | 'STAFF' | 'SUB_ADMIN';
   messageType:
     | 'TEXT'
     | 'IMAGE'

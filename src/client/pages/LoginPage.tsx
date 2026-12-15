@@ -144,6 +144,16 @@ export function LoginPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => quickLogin('truongtram@san.vn')}
+                  className="flex items-center justify-between bg-indigo-300 text-gray-900 hover:bg-indigo-200 px-3 py-2 rounded text-xs font-bold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-indigo-900" /> Trưởng Trạm Vùng (40%): truongtram@san.vn
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-indigo-900" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => quickLogin('admin@san.vn')}
                   className="flex items-center justify-between bg-yellow-300 text-gray-900 hover:bg-yellow-200 px-3 py-2 rounded text-xs font-bold cursor-pointer"
                 >

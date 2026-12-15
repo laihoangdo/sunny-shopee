@@ -18,6 +18,9 @@ import { AdminPortalPage } from './pages/admin/AdminPortalPage';
 import { CommunityPage } from './pages/community/CommunityPage';
 import { B2BWholesalePage } from './pages/b2b/B2BWholesalePage';
 import { DriverPortalPage } from './pages/driver/DriverPortalPage';
+import { PartnerPortalPage } from './pages/partner/PartnerPortalPage';
+import { QrPosterPage } from './pages/seller/QrPosterPage';
+import { ServicesPage } from './pages/services/ServicesPage';
 
 export function App() {
   return (
@@ -33,6 +36,7 @@ export function App() {
                 <Route path="/product/:id" element={<ProductDetailPage />} />
                 <Route path="/shop/:id" element={<ShopPage />} />
                 <Route path="/community" element={<CommunityPage />} />
+                <Route path="/services" element={<ServicesPage />} />
 
                 {/* Authenticated Buyer Routes */}
                 <Route
@@ -76,6 +80,26 @@ export function App() {
                   element={
                     <ProtectedRoute allowedRoles={['DRIVER']}>
                       <DriverPortalPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Regional Partner (SUB_ADMIN) Portal */}
+                <Route
+                  path="/partner/*"
+                  element={
+                    <ProtectedRoute allowedRoles={['SUB_ADMIN']}>
+                      <PartnerPortalPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Seller QR Counter Poster */}
+                <Route
+                  path="/seller/qr-poster"
+                  element={
+                    <ProtectedRoute allowedRoles={['VENDOR', 'STAFF']}>
+                      <QrPosterPage />
                     </ProtectedRoute>
                   }
                 />

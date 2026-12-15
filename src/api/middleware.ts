@@ -3,7 +3,7 @@ import { getCookie } from 'hono/cookie';
 import { eq } from 'drizzle-orm';
 import type { AppEnv, UserRole } from '../types';
 import { AUTH_COOKIE_NAME, verifyJwt } from '../lib/jwt';
-import { getDb, shops, shopStaffs, users } from '../db';
+import { getDb, regionalPartners, shops, shopStaffs, users } from '../db';
 
 export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
   const token = getCookie(c, AUTH_COOKIE_NAME);
@@ -27,6 +27,7 @@ export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
   }
 
   let shopId: number | null = null;
+  let partnerId: number | null = null;
   let staffPermissions: string[] = [];
 
   if (userRow.role === 'VENDOR') {
@@ -36,6 +37,13 @@ export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
       .where(eq(shops.ownerId, userRow.id))
       .limit(1);
     shopId = shopRow?.id ?? null;
+  } else if (userRow.role === 'SUB_ADMIN') {
+    const [pRow] = await db
+      .select({ id: regionalPartners.id })
+      .from(regionalPartners)
+      .where(eq(regionalPartners.userId, userRow.id))
+      .limit(1);
+    partnerId = pRow?.id ?? null;
   } else if (userRow.role === 'STAFF') {
     const [staffRow] = await db
       .select()
@@ -66,6 +74,7 @@ export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
     checkinStreak: userRow.checkinStreak,
     lastCheckinAt: userRow.lastCheckinAt,
     shopId,
+    partnerId,
     staffPermissions,
   });
 

@@ -1,9 +1,10 @@
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
 import type { AppEnv } from '../types';
-import { banners, getDb, planTransactions, products, shops, subscriptionPlans } from '../db';
+import { banners, getDb, localServices, planTransactions, products, shops, subscriptionPlans } from '../db';
 import { calculateBaseSeoScore } from '../lib/seo';
 import { invalidateWardCache } from '../lib/cache';
+import { distributePartnerCommission } from '../lib/revenueShare';
 
 const webhooks = new Hono<AppEnv>();
 
@@ -52,7 +53,8 @@ webhooks.post('/payment', async (c) => {
       .where(eq(planTransactions.id, txId))
       .limit(1);
 
-    if (!tx || tx.shopId !== shopId || tx.status !== 'PENDING') continue;
+    if (!tx || tx.status !== 'PENDING') continue;
+    if (tx.txType !== 'SERVICE_PRO' && tx.shopId !== shopId) continue;
     if (rec.amount < tx.amount) {
       await db
         .update(planTransactions)
@@ -60,9 +62,6 @@ webhooks.post('/payment', async (c) => {
         .where(eq(planTransactions.id, tx.id));
       continue;
     }
-
-    const [shop] = await db.select().from(shops).where(eq(shops.id, shopId)).limit(1);
-    if (!shop) continue;
 
     const now = Date.now();
     await db
@@ -73,6 +72,33 @@ webhooks.post('/payment', async (c) => {
         approvedAt: now,
       })
       .where(eq(planTransactions.id, tx.id));
+
+    // V3: Service Pro upgrade (99k/month)
+    if (tx.txType === 'SERVICE_PRO' && tx.serviceId) {
+      const [sv] = await db
+        .select()
+        .from(localServices)
+        .where(eq(localServices.id, tx.serviceId))
+        .limit(1);
+      if (sv) {
+        const baseExp = sv.planExpiresAt && sv.planExpiresAt > now ? sv.planExpiresAt : now;
+        await db
+          .update(localServices)
+          .set({ isVerifiedPro: 1, planExpiresAt: baseExp + tx.durationDays * 24 * 3600 * 1000 })
+          .where(eq(localServices.id, sv.id));
+        await distributePartnerCommission(db, {
+          transactionId: tx.id,
+          grossAmount: tx.amount,
+          wardId: sv.wardId,
+          districtId: sv.districtId,
+        });
+      }
+      processed.push({ txId: tx.id, shopId: 0, status: 'PAID' });
+      continue;
+    }
+
+    const [shop] = await db.select().from(shops).where(eq(shops.id, shopId)).limit(1);
+    if (!shop) continue;
 
     if (tx.txType === 'SUBSCRIPTION' && tx.planId) {
       const [plan] = await db
@@ -135,6 +161,13 @@ webhooks.post('/payment', async (c) => {
         .where(eq(banners.shopId, shop.id));
     }
 
+    await distributePartnerCommission(db, {
+      transactionId: tx.id,
+      grossAmount: tx.amount,
+      shopId: shop.id,
+      wardId: shop.wardId,
+      districtId: shop.districtId,
+    });
     await invalidateWardCache(c.env.CACHE_KV, shop.provinceId, shop.districtId, shop.wardId);
     processed.push({ txId: tx.id, shopId, status: 'PAID' });
   }

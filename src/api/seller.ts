@@ -16,6 +16,7 @@ import {
 import { requireRole } from './middleware';
 import { buildVietQrUrl, calculateBaseSeoScore, slugify } from '../lib/seo';
 import { invalidateWardCache } from '../lib/cache';
+import { rewardCompletedOrder } from '../lib/revenueShare';
 
 const seller = new Hono<AppEnv>();
 seller.use('*', requireRole('VENDOR', 'STAFF'));
@@ -130,6 +131,15 @@ seller.post('/products', async (c) => {
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
   if (shop.kycStatus === 'LOCKED') {
     return c.json({ error: 'Cửa hàng đang bị tạm khóa. Vui lòng liên hệ Admin.' }, 403);
+  }
+  if (!shop.legalAcceptedAt) {
+    return c.json(
+      {
+        error: 'Vui lòng xác nhận "Cam kết Nguồn gốc Hàng hóa & Tuân thủ Pháp luật" trước khi đăng sản phẩm.',
+        code: 'LEGAL_REQUIRED',
+      },
+      403
+    );
   }
 
   // Enforce Subscription Plan Product Quota
@@ -460,6 +470,10 @@ seller.patch('/orders/:id/status', async (c) => {
       updatedAt: Date.now(),
     })
     .where(eq(orders.id, id));
+
+  if (status === 'COMPLETED' && existing.status !== 'COMPLETED') {
+    await rewardCompletedOrder(db, id);
+  }
 
   return c.json({ ok: true });
 });

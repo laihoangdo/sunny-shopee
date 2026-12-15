@@ -6,6 +6,7 @@ import {
   categories,
   districts,
   getDb,
+  localServices,
   orders,
   planTransactions,
   products,
@@ -20,6 +21,7 @@ import {
 import { requireRole } from './middleware';
 import { calculateBaseSeoScore, slugify } from '../lib/seo';
 import { invalidateWardCache } from '../lib/cache';
+import { distributePartnerCommission } from '../lib/revenueShare';
 
 const admin = new Hono<AppEnv>();
 admin.use('*', requireRole('ADMIN'));
@@ -163,15 +165,15 @@ admin.get('/transactions', async (c) => {
       planName: subscriptionPlans.name,
     })
     .from(planTransactions)
-    .innerJoin(shops, eq(planTransactions.shopId, shops.id))
+    .leftJoin(shops, eq(planTransactions.shopId, shops.id))
     .leftJoin(subscriptionPlans, eq(planTransactions.planId, subscriptionPlans.id))
     .orderBy(desc(planTransactions.createdAt));
 
   return c.json({
     transactions: rows.map((r) => ({
       ...r.tx,
-      shopName: r.shopName,
-      shopPhone: r.shopPhone,
+      shopName: r.shopName || (r.tx.txType === 'SERVICE_PRO' ? 'Thợ Dịch Vụ Xã' : 'Đại lý'),
+      shopPhone: r.shopPhone || '',
       planName: r.planName,
     })),
   });
@@ -190,18 +192,41 @@ admin.post('/transactions/:id/approve', async (c) => {
   if (!tx) return c.json({ error: 'Không tìm thấy giao dịch' }, 404);
   if (tx.status !== 'PENDING') return c.json({ error: 'Giao dịch đã được xử lý' }, 400);
 
-  const [shop] = await db.select().from(shops).where(eq(shops.id, tx.shopId)).limit(1);
-  if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
-
   const now = Date.now();
   await db
     .update(planTransactions)
     .set({
       status: 'APPROVED',
-      adminNote: adminNote || 'Đã duyệt tự động',
+      adminNote: adminNote || 'Đã duyệt',
       approvedAt: now,
     })
     .where(eq(planTransactions.id, id));
+
+  if (tx.txType === 'SERVICE_PRO' && tx.serviceId) {
+    const [sv] = await db
+      .select()
+      .from(localServices)
+      .where(eq(localServices.id, tx.serviceId))
+      .limit(1);
+    if (sv) {
+      const baseExp = sv.planExpiresAt && sv.planExpiresAt > now ? sv.planExpiresAt : now;
+      await db
+        .update(localServices)
+        .set({ isVerifiedPro: 1, planExpiresAt: baseExp + tx.durationDays * 24 * 3600 * 1000 })
+        .where(eq(localServices.id, sv.id));
+      await distributePartnerCommission(db, {
+        transactionId: tx.id,
+        grossAmount: tx.amount,
+        wardId: sv.wardId,
+        districtId: sv.districtId,
+      });
+    }
+    return c.json({ ok: true });
+  }
+
+  if (!tx.shopId) return c.json({ ok: true });
+  const [shop] = await db.select().from(shops).where(eq(shops.id, tx.shopId)).limit(1);
+  if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   // Auto-apply benefits to shop
   if (tx.txType === 'SUBSCRIPTION' && tx.planId) {
@@ -270,6 +295,13 @@ admin.post('/transactions/:id/approve', async (c) => {
       .where(eq(banners.shopId, shop.id));
   }
 
+  await distributePartnerCommission(db, {
+    transactionId: tx.id,
+    grossAmount: tx.amount,
+    shopId: shop.id,
+    wardId: shop.wardId,
+    districtId: shop.districtId,
+  });
   await invalidateWardCache(c.env.CACHE_KV, shop.provinceId, shop.districtId, shop.wardId);
   return c.json({ ok: true });
 });

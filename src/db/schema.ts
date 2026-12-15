@@ -43,7 +43,7 @@ export const users = sqliteTable(
     fullName: text('full_name').notNull(),
     phone: text('phone'),
     avatarUrl: text('avatar_url'),
-    role: text('role', { enum: ['USER', 'VENDOR', 'ADMIN', 'DRIVER', 'STAFF'] })
+    role: text('role', { enum: ['USER', 'VENDOR', 'ADMIN', 'DRIVER', 'STAFF', 'SUB_ADMIN'] })
       .notNull()
       .default('USER'),
     provinceId: integer('province_id').references(() => provinces.id),
@@ -130,6 +130,10 @@ export const shops = sqliteTable(
     bankId: text('bank_id').default('MB'),
     bankAccount: text('bank_account').default(''),
     bankAccountName: text('bank_account_name').default(''),
+    partnerId: integer('partner_id'),
+    qrScansCount: integer('qr_scans_count').notNull().default(0),
+    qrOrdersCount: integer('qr_orders_count').notNull().default(0),
+    legalAcceptedAt: integer('legal_accepted_at'),
     createdAt: integer('created_at').notNull(),
   },
   (table) => [
@@ -144,11 +148,17 @@ export const planTransactions = sqliteTable(
   'plan_transactions',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    shopId: integer('shop_id')
-      .notNull()
-      .references(() => shops.id, { onDelete: 'cascade' }),
+    shopId: integer('shop_id').references(() => shops.id, { onDelete: 'cascade' }),
+    serviceId: integer('service_id'),
     txType: text('tx_type', {
-      enum: ['SUBSCRIPTION', 'BOOST_PACK', 'BANNER_AD', 'BROADCAST_PACK', 'WALLET_TOPUP'],
+      enum: [
+        'SUBSCRIPTION',
+        'BOOST_PACK',
+        'BANNER_AD',
+        'BROADCAST_PACK',
+        'WALLET_TOPUP',
+        'SERVICE_PRO',
+      ],
     }).notNull(),
     planId: integer('plan_id').references(() => subscriptionPlans.id),
     boostQuantity: integer('boost_quantity').notNull().default(0),
@@ -391,6 +401,7 @@ export const orders = sqliteTable(
       .references(() => wards.id),
     addressDetail: text('address_detail').notNull(),
     note: text('note'),
+    referralSource: text('referral_source'),
     disputeReason: text('dispute_reason'),
     disputeResolution: text('dispute_resolution'),
     createdAt: integer('created_at').notNull(),
@@ -481,7 +492,7 @@ export const messages = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     senderRole: text('sender_role', {
-      enum: ['USER', 'VENDOR', 'ADMIN', 'DRIVER', 'STAFF'],
+      enum: ['USER', 'VENDOR', 'ADMIN', 'DRIVER', 'STAFF', 'SUB_ADMIN'],
     }).notNull(),
     messageType: text('message_type', {
       enum: [
@@ -776,4 +787,125 @@ export const shopLoyalty = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (table) => [index('idx_shop_loyalty_pair').on(table.shopId, table.userId)]
+);
+
+// ==================== V3 NEW TABLES ====================
+
+// 24. REGIONAL PARTNERS (TRƯỞNG TRẠM XÃ / GIÁM ĐỐC VÙNG HUYỆN - SUB_ADMIN)
+export const regionalPartners = sqliteTable(
+  'regional_partners',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provinceId: integer('province_id')
+      .notNull()
+      .references(() => provinces.id),
+    districtId: integer('district_id').references(() => districts.id),
+    wardId: integer('ward_id').references(() => wards.id),
+    commissionRate: real('commission_rate').notNull().default(0.4), // 40% default
+    walletBalance: integer('wallet_balance').notNull().default(0),
+    bankInfo: text('bank_info').default(''),
+    status: text('status', { enum: ['ACTIVE', 'LOCKED'] })
+      .notNull()
+      .default('ACTIVE'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_regional_partners_district').on(table.districtId),
+    index('idx_regional_partners_ward').on(table.wardId),
+  ]
+);
+
+// 25. PARTNER COMMISSIONS
+export const partnerCommissions = sqliteTable(
+  'partner_commissions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    partnerId: integer('partner_id')
+      .notNull()
+      .references(() => regionalPartners.id, { onDelete: 'cascade' }),
+    shopId: integer('shop_id').references(() => shops.id, { onDelete: 'set null' }),
+    transactionId: integer('transaction_id')
+      .notNull()
+      .references(() => planTransactions.id, { onDelete: 'cascade' }),
+    grossAmount: integer('gross_amount').notNull(),
+    commissionAmount: integer('commission_amount').notNull(),
+    status: text('status', { enum: ['PENDING', 'SETTLED'] })
+      .notNull()
+      .default('SETTLED'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [index('idx_partner_commissions_partner').on(table.partnerId)]
+);
+
+// 26. PARTNER PAYOUTS
+export const partnerPayouts = sqliteTable(
+  'partner_payouts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    partnerId: integer('partner_id')
+      .notNull()
+      .references(() => regionalPartners.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    bankInfo: text('bank_info').default(''),
+    status: text('status', { enum: ['REQUESTED', 'PAID', 'REJECTED'] })
+      .notNull()
+      .default('REQUESTED'),
+    proofImage: text('proof_image'),
+    createdAt: integer('created_at').notNull(),
+    paidAt: integer('paid_at'),
+  },
+  (table) => [index('idx_partner_payouts_partner').on(table.partnerId)]
+);
+
+// 27. LOCAL SERVICES ("GỌI THỢ XÃ")
+export const localServices = sqliteTable(
+  'local_services',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    providerId: integer('provider_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provinceId: integer('province_id')
+      .notNull()
+      .references(() => provinces.id),
+    districtId: integer('district_id')
+      .notNull()
+      .references(() => districts.id),
+    wardId: integer('ward_id')
+      .notNull()
+      .references(() => wards.id),
+    category: text('category', {
+      enum: [
+        'SUA_DIEN_NUOC',
+        'DIEN_LANH',
+        'XE_TAI_CHO_HANG',
+        'NAU_CO',
+        'HUT_HAM_CAU',
+        'SUA_XE',
+        'KHAC',
+      ],
+    }).notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    priceFrom: integer('price_from').notNull().default(100000),
+    phone: text('phone').notNull(),
+    imagesJson: text('images_json').notNull().default('[]'),
+    isVerifiedPro: integer('is_verified_pro').notNull().default(0),
+    planExpiresAt: integer('plan_expires_at'),
+    rating: real('rating').notNull().default(5.0),
+    callCount: integer('call_count').notNull().default(0),
+    status: text('status', { enum: ['ACTIVE', 'HIDDEN'] })
+      .notNull()
+      .default('ACTIVE'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_local_services_ward').on(table.wardId),
+    index('idx_local_services_district').on(table.districtId),
+    index('idx_local_services_pro').on(table.isVerifiedPro),
+  ]
 );
