@@ -4,6 +4,7 @@ import type { AppEnv } from '../types';
 import {
   cartItems,
   carts,
+  debtRecords,
   districts,
   getDb,
   orderItems,
@@ -12,7 +13,10 @@ import {
   productVariants,
   provinces,
   reviews,
+  shopCreditCustomers,
+  shopLoyalty,
   shops,
+  users,
   vouchers,
   wards,
 } from '../db';
@@ -58,7 +62,10 @@ ordersApi.post('/checkout', async (c) => {
     districtId: number;
     wardId: number;
     addressDetail: string;
-    paymentMethod: 'COD' | 'VIETQR';
+    deliveryMethod?: 'LOCAL_DRIVER' | 'BUS_STATION' | 'PICKUP';
+    pickupSlot?: string;
+    paymentMethod: 'COD' | 'VIETQR' | 'CREDIT_BOOK';
+    useLoyaltyPoints?: boolean;
     platformVoucherCode?: string;
     shopVoucherCodes?: Record<string, string>; // shopId -> voucherCode
     note?: string;
@@ -129,10 +136,40 @@ ordersApi.post('/checkout', async (c) => {
   const createdOrders = [];
   const now = Date.now();
   let platformVoucherUsed = false;
+  const deliveryMethod =
+    body.deliveryMethod === 'PICKUP'
+      ? 'PICKUP'
+      : body.deliveryMethod === 'BUS_STATION'
+        ? 'BUS_STATION'
+        : 'LOCAL_DRIVER';
+
+  const [buyerRow] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
+  let remainingLoyalty = body.useLoyaltyPoints ? buyerRow?.loyaltyPoints || 0 : 0;
 
   for (const [shopId, shopRows] of byShop.entries()) {
     const shop = shopRows[0].shop;
     let subtotal = 0;
+
+    // Validate Credit Book eligibility if chosen
+    if (body.paymentMethod === 'CREDIT_BOOK') {
+      const [eligible] = await db
+        .select()
+        .from(shopCreditCustomers)
+        .where(
+          and(
+            eq(shopCreditCustomers.shopId, shopId),
+            eq(shopCreditCustomers.customerId, user.id),
+            eq(shopCreditCustomers.isEnabled, 1)
+          )
+        )
+        .limit(1);
+      if (!eligible) {
+        return c.json(
+          { error: `Cửa hàng "${shop.name}" chưa bật quyền Ghi sổ nợ cho tài khoản của bạn.` },
+          403
+        );
+      }
+    }
 
     const preparedItems = shopRows.map((r) => {
       const unitPrice = r.variant
@@ -154,7 +191,11 @@ ordersApi.post('/checkout', async (c) => {
     });
 
     const shippingFee =
-      shop.wardId === body.wardId ? shop.shippingFeeWard : shop.shippingFeeDistrict;
+      deliveryMethod === 'PICKUP'
+        ? 0
+        : shop.wardId === body.wardId
+          ? shop.shippingFeeWard
+          : shop.shippingFeeDistrict;
 
     let shopVoucherDiscount = 0;
     const shopCode = body.shopVoucherCodes?.[String(shopId)]?.trim().toUpperCase();
@@ -185,10 +226,13 @@ ordersApi.post('/checkout', async (c) => {
       }
     }
 
-    const totalAmount = Math.max(
+    const preLoyalty = Math.max(
       0,
       subtotal + shippingFee - shopVoucherDiscount - platformVoucherDiscount
     );
+    const loyaltyPointsUsed = Math.min(remainingLoyalty, preLoyalty);
+    remainingLoyalty -= loyaltyPointsUsed;
+    const totalAmount = Math.max(0, preLoyalty - loyaltyPointsUsed);
     const orderCode = `CX${now.toString().slice(-6)}${Math.floor(100 + Math.random() * 900)}`;
 
     const [newOrder] = await db
@@ -198,12 +242,20 @@ ordersApi.post('/checkout', async (c) => {
         userId: user.id,
         shopId,
         status: 'PENDING',
-        paymentMethod: body.paymentMethod === 'VIETQR' ? 'VIETQR' : 'COD',
+        deliveryMethod,
+        pickupSlot: deliveryMethod === 'PICKUP' ? body.pickupSlot || 'Trong hôm nay' : null,
+        paymentMethod:
+          body.paymentMethod === 'VIETQR'
+            ? 'VIETQR'
+            : body.paymentMethod === 'CREDIT_BOOK'
+              ? 'CREDIT_BOOK'
+              : 'COD',
         paymentStatus: 'UNPAID',
         subtotal,
         shippingFee,
         shopVoucherDiscount,
         platformVoucherDiscount,
+        loyaltyPointsUsed,
         totalAmount,
         receiverName: body.receiverName.trim(),
         receiverPhone: body.receiverPhone.trim(),
@@ -216,6 +268,45 @@ ordersApi.post('/checkout', async (c) => {
         updatedAt: now,
       })
       .returning();
+
+    // Record into Local Credit Book if paymentMethod === 'CREDIT_BOOK'
+    if (body.paymentMethod === 'CREDIT_BOOK') {
+      await db.insert(debtRecords).values({
+        shopId,
+        customerId: user.id,
+        orderId: newOrder.id,
+        amount: totalAmount,
+        status: 'UNPAID',
+        dueDate: now + 30 * 24 * 3600 * 1000,
+        note: `Ghi sổ nợ đơn #${orderCode}`,
+        createdAt: now,
+      });
+    }
+
+    // Update Shop Loyalty counter
+    const [existingLoyalty] = await db
+      .select()
+      .from(shopLoyalty)
+      .where(and(eq(shopLoyalty.shopId, shopId), eq(shopLoyalty.userId, user.id)))
+      .limit(1);
+    if (existingLoyalty) {
+      await db
+        .update(shopLoyalty)
+        .set({
+          ordersCount: existingLoyalty.ordersCount + 1,
+          totalSpent: existingLoyalty.totalSpent + totalAmount,
+          updatedAt: now,
+        })
+        .where(eq(shopLoyalty.id, existingLoyalty.id));
+    } else {
+      await db.insert(shopLoyalty).values({
+        shopId,
+        userId: user.id,
+        ordersCount: 1,
+        totalSpent: totalAmount,
+        updatedAt: now,
+      });
+    }
 
     for (const item of preparedItems) {
       await db.insert(orderItems).values({
@@ -272,6 +363,14 @@ ordersApi.post('/checkout', async (c) => {
       shopName: shop.name,
       vietQrUrl,
     });
+  }
+
+  // Deduct loyalty points if used
+  if (body.useLoyaltyPoints && buyerRow && remainingLoyalty !== buyerRow.loyaltyPoints) {
+    await db
+      .update(users)
+      .set({ loyaltyPoints: remainingLoyalty })
+      .where(eq(users.id, user.id));
   }
 
   // Remove ordered items from cart

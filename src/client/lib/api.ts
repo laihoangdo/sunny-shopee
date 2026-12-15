@@ -96,3 +96,17 @@ export async function uploadImageToR2(file: File, folder = 'products'): Promise<
   });
   return res.url;
 }
+
+export async function uploadAudioToR2(blob: Blob, folder = 'voice'): Promise<string> {
+  const file = new File([blob], `voice-${Date.now()}.webm`, {
+    type: blob.type || 'audio/webm',
+  });
+  const form = new FormData();
+  form.append('file', file);
+  form.append('folder', folder);
+  const res = await apiFetch<{ url: string }>('/api/upload', {
+    method: 'POST',
+    body: form,
+  });
+  return res.url;
+}

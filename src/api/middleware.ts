@@ -3,7 +3,7 @@ import { getCookie } from 'hono/cookie';
 import { eq } from 'drizzle-orm';
 import type { AppEnv, UserRole } from '../types';
 import { AUTH_COOKIE_NAME, verifyJwt } from '../lib/jwt';
-import { getDb, shops, users } from '../db';
+import { getDb, shops, shopStaffs, users } from '../db';
 
 export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
   const token = getCookie(c, AUTH_COOKIE_NAME);
@@ -27,6 +27,8 @@ export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
   }
 
   let shopId: number | null = null;
+  let staffPermissions: string[] = [];
+
   if (userRow.role === 'VENDOR') {
     const [shopRow] = await db
       .select({ id: shops.id })
@@ -34,6 +36,20 @@ export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
       .where(eq(shops.ownerId, userRow.id))
       .limit(1);
     shopId = shopRow?.id ?? null;
+  } else if (userRow.role === 'STAFF') {
+    const [staffRow] = await db
+      .select()
+      .from(shopStaffs)
+      .where(eq(shopStaffs.userId, userRow.id))
+      .limit(1);
+    if (staffRow) {
+      shopId = staffRow.shopId;
+      try {
+        staffPermissions = JSON.parse(staffRow.permissionsJson);
+      } catch {
+        staffPermissions = ['ORDER', 'CHAT'];
+      }
+    }
   }
 
   c.set('user', {
@@ -46,7 +62,11 @@ export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
     provinceId: userRow.provinceId,
     districtId: userRow.districtId,
     wardId: userRow.wardId,
+    loyaltyPoints: userRow.loyaltyPoints,
+    checkinStreak: userRow.checkinStreak,
+    lastCheckinAt: userRow.lastCheckinAt,
     shopId,
+    staffPermissions,
   });
 
   return next();

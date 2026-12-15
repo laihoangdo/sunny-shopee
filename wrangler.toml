@@ -19,9 +19,18 @@ migrations_dir = "migrations"
 binding = "BUCKET"
 bucket_name = "shopee-hyperlocal-media"
 
+[[kv_namespaces]]
+binding = "CACHE_KV"
+id = "00000000000000000000000000000000"
+
+[triggers]
+# 20:00 UTC = 03:00 AM Vietnam Time (UTC+7)
+crons = ["0 20 * * *"]
+
 [vars]
-APP_NAME = "Chợ Xã - Shopee Địa Phương"
+APP_NAME = "Chợ Xã V2 - Shopee Địa Phương"
 JWT_SECRET = "change-me-in-production-via-wrangler-secret-put-JWT_SECRET"
+PAYMENT_WEBHOOK_SECRET = "choxa-sepay-webhook-secret-2026"
 ADMIN_BANK_ID = "MB"
 ADMIN_BANK_ACCOUNT = "0988886666"
 ADMIN_BANK_NAME = "CONG TY TNHH CHO XA VIET NAM"

@@ -190,9 +190,26 @@ export function OrdersPage() {
                   </div>
 
                   <div className="pt-2 border-t flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-gray-500 space-y-0.5">
                       <div>Giao tới: {order.fullAddress}</div>
-                      <div>Đặt lúc: {formatTime(order.createdAt)}</div>
+                      <div>Đặt lúc: {formatTime(order.createdAt)} • Thanh toán: {order.paymentMethod}</div>
+                      {order.deliveryMethod === 'PICKUP' && (
+                        <div className="text-emerald-700 font-semibold">
+                          🏪 Tự ghé tiệm lấy: {order.pickupSlot || 'Trong hôm nay'}
+                        </div>
+                      )}
+                      {order.busInfoJson && (() => {
+                        try {
+                          const b = JSON.parse(order.busInfoJson);
+                          return (
+                            <div className="text-blue-700 font-semibold">
+                              🚌 Gửi nhà xe {b.busName} • Biển số: {b.licensePlate} • SĐT phụ xe: {b.phone} • Giờ chạy: {b.departureTime}
+                            </div>
+                          );
+                        } catch {
+                          return null;
+                        }
+                      })()}
                     </div>
                     <div className="text-right">
                       <div className="text-xs text-gray-500">Thành tiền:</div>

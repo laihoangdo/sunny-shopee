@@ -19,14 +19,36 @@ import {
   QrCode,
   Tag,
   Image as ImageIcon,
+  Megaphone,
+  BookOpen,
+  Users,
+  Boxes,
+  ScanBarcode,
+  Bike,
+  Bus,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLocationArea } from '../../context/LocationContext';
 import { useChat } from '../../context/ChatContext';
 import { apiFetch, uploadImageToR2 } from '../../lib/api';
 import { formatTime, formatVnd, ORDER_STATUS_META } from '../../lib/format';
+import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
+import {
+  SellerCreditBookPanel,
+  SellerMarketingV2Panel,
+  SellerStaffsPanel,
+} from './SellerV2Panels';
 
-type SellerTab = 'dashboard' | 'products' | 'orders' | 'monetization' | 'vouchers' | 'settings';
+type SellerTab =
+  | 'dashboard'
+  | 'products'
+  | 'orders'
+  | 'monetization'
+  | 'marketing_v2'
+  | 'debts'
+  | 'staffs'
+  | 'vouchers'
+  | 'settings';
 
 export function SellerPortalPage() {
   const { user, logout } = useAuth();
@@ -34,7 +56,8 @@ export function SellerPortalPage() {
   const { openChatWithAdmin, openChat } = useChat();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState<SellerTab>('dashboard');
+  const isStaff = user?.role === 'STAFF';
+  const [tab, setTab] = useState<SellerTab>(isStaff ? 'orders' : 'dashboard');
   const [dash, setDash] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
   const [quota, setQuota] = useState({ used: 0, max: 10, boostCredits: 0 });
@@ -44,14 +67,18 @@ export function SellerPortalPage() {
   const [vouchers, setVouchers] = useState<any[]>([]);
   const [shopForm, setShopForm] = useState<any>(null);
 
-  // Add Product modal
+  // Add Product modal + Barcode Scanner
   const [showProdModal, setShowProdModal] = useState(false);
+  const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [prodForm, setProdForm] = useState({
     name: '',
+    barcode: '',
     categoryId: 1,
     description: '',
     price: 50000,
     originalPrice: 65000,
+    groupBuyMinQty: 0,
+    groupBuyPrice: 0,
     stock: 50,
     images: [] as string[],
     variants: [{ name: 'Gói tiêu chuẩn', sku: 'SKU-01', price: 50000, stock: 50 }],
@@ -86,23 +113,28 @@ export function SellerPortalPage() {
   });
 
   const loadAll = useCallback(async () => {
-    const [d, p, o, pl, v, home] = await Promise.all([
-      apiFetch<any>('/api/seller/dashboard'),
+    const [p, o, home] = await Promise.all([
       apiFetch<any>('/api/seller/products'),
       apiFetch<any>('/api/seller/orders'),
-      apiFetch<any>('/api/seller/plans'),
-      apiFetch<any>('/api/seller/vouchers'),
       apiFetch<any>('/api/marketplace/home'),
     ]);
-    setDash(d);
-    setShopForm(d.shop);
     setProducts(p.products || []);
     setQuota(p.quota || { used: 0, max: 10, boostCredits: 0 });
     setOrders(o.orders || []);
-    setPlanData(pl);
-    setVouchers(v.vouchers || []);
     setCategories(home.categories || []);
-  }, []);
+
+    if (!isStaff) {
+      const [d, pl, v] = await Promise.all([
+        apiFetch<any>('/api/seller/dashboard'),
+        apiFetch<any>('/api/seller/plans'),
+        apiFetch<any>('/api/seller/vouchers'),
+      ]);
+      setDash(d);
+      setShopForm(d.shop);
+      setPlanData(pl);
+      setVouchers(v.vouchers || []);
+    }
+  }, [isStaff]);
 
   useEffect(() => {
     loadAll().catch(() => {});
@@ -118,10 +150,13 @@ export function SellerPortalPage() {
       setShowProdModal(false);
       setProdForm({
         name: '',
+        barcode: '',
         categoryId: categories[0]?.id || 1,
         description: '',
         price: 50000,
         originalPrice: 65000,
+        groupBuyMinQty: 0,
+        groupBuyPrice: 0,
         stock: 50,
         images: [],
         variants: [{ name: 'Gói tiêu chuẩn', sku: 'SKU-01', price: 50000, stock: 50 }],
@@ -230,12 +265,21 @@ export function SellerPortalPage() {
 
         <nav className="p-2 space-y-1 flex-1">
           {[
-            { id: 'dashboard', label: 'Tổng quan & Doanh thu', icon: LayoutDashboard },
+            ...(!isStaff
+              ? [{ id: 'dashboard', label: 'Tổng quan & Doanh thu', icon: LayoutDashboard }]
+              : []),
             { id: 'products', label: 'Sản phẩm & Đẩy Top SEO', icon: Package },
             { id: 'orders', label: 'Đơn hàng & Vận chuyển', icon: ShoppingBag },
-            { id: 'monetization', label: 'Gói Cước, Boost & Banner', icon: Crown },
-            { id: 'vouchers', label: 'Voucher Địa Phương', icon: Tag },
-            { id: 'settings', label: 'Thiết lập Shop & Ship', icon: Settings },
+            ...(!isStaff
+              ? [
+                  { id: 'marketing_v2', label: 'Broadcast Xã & Từ Khóa Ads', icon: Megaphone },
+                  { id: 'debts', label: 'Sổ Ghi Nợ Khách Quen', icon: BookOpen },
+                  { id: 'monetization', label: 'Gói Cước, Boost & Banner', icon: Crown },
+                  { id: 'vouchers', label: 'Voucher Địa Phương', icon: Tag },
+                  { id: 'staffs', label: 'Nhân Viên / Thu Ngân', icon: Users },
+                  { id: 'settings', label: 'Thiết lập Shop & Ship', icon: Settings },
+                ]
+              : []),
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -253,6 +297,14 @@ export function SellerPortalPage() {
               </button>
             );
           })}
+          {!isStaff && (
+            <Link
+              to="/b2b-wholesale"
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition mt-2"
+            >
+              <Boxes className="w-4 h-4" /> Nhập Hàng Chợ Sỉ B2B →
+            </Link>
+          )}
         </nav>
 
         <div className="p-3 border-t space-y-2">
@@ -498,12 +550,44 @@ export function SellerPortalPage() {
                           </button>
                         )}
                         {o.status === 'PREPARING' && (
-                          <button
-                            onClick={() => handleUpdateOrderStatus(o.id, 'SHIPPING')}
-                            className="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs font-bold cursor-pointer"
-                          >
-                            Shipper đã lấy hàng
-                          </button>
+                          <>
+                            <button
+                              onClick={async () => {
+                                await apiFetch(`/api/seller/orders/${o.id}/call-driver`, {
+                                  method: 'POST',
+                                });
+                                alert('Đã bắn đơn lên bảng tin Shipper / Xe ôm Xã!');
+                                loadAll();
+                              }}
+                              className="bg-purple-600 text-white px-3 py-1.5 rounded text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Bike className="w-3.5 h-3.5" /> Gọi Shipper Xã
+                            </button>
+                            <button
+                              onClick={async () => {
+                                const busName = prompt('Tên nhà xe (VD: Nhà xe Hải Vân):');
+                                if (!busName) return;
+                                const licensePlate = prompt('Biển số xe (VD: 29B-123.45):') || '';
+                                const phone = prompt('SĐT phụ xe:') || '';
+                                const departureTime = prompt('Giờ xe chạy (VD: 14:30):') || '';
+                                await apiFetch(`/api/seller/orders/${o.id}/bus-shipping`, {
+                                  method: 'POST',
+                                  body: JSON.stringify({ busName, licensePlate, phone, departureTime }),
+                                });
+                                alert('Đã cập nhật thông tin Gửi Nhà Xe cho khách!');
+                                loadAll();
+                              }}
+                              className="bg-sky-600 text-white px-3 py-1.5 rounded text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Bus className="w-3.5 h-3.5" /> Gửi Nhà Xe
+                            </button>
+                            <button
+                              onClick={() => handleUpdateOrderStatus(o.id, 'SHIPPING')}
+                              className="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs font-bold cursor-pointer"
+                            >
+                              Tự đi giao
+                            </button>
+                          </>
                         )}
                         {o.status === 'SHIPPING' && (
                           <button
@@ -713,6 +797,20 @@ export function SellerPortalPage() {
           </div>
         )}
 
+        {/* TAB V2: MARKETING (BROADCAST & KEYWORD ADS) */}
+        {tab === 'marketing_v2' && !isStaff && (
+          <SellerMarketingV2Panel
+            broadcastCredits={dash?.shop?.broadcastCredits || 0}
+            onRefresh={loadAll}
+          />
+        )}
+
+        {/* TAB V2: LOCAL CREDIT BOOK */}
+        {tab === 'debts' && !isStaff && <SellerCreditBookPanel />}
+
+        {/* TAB V2: MULTI-STAFF */}
+        {tab === 'staffs' && !isStaff && <SellerStaffsPanel />}
+
         {/* TAB 5: VOUCHERS */}
         {tab === 'vouchers' && (
           <div className="space-y-4">
@@ -873,7 +971,16 @@ export function SellerPortalPage() {
             onSubmit={handleCreateProduct}
             className="bg-white rounded-lg max-w-xl w-full p-5 space-y-3 my-8"
           >
-            <h3 className="font-bold text-base">Đăng Bán Sản Phẩm Mới</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-base">Đăng Bán Sản Phẩm Mới</h3>
+              <button
+                type="button"
+                onClick={() => setShowBarcodeModal(true)}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <ScanBarcode className="w-4 h-4" /> Quét Mã Vạch Tự Điền
+              </button>
+            </div>
             <input
               required
               value={prodForm.name}
@@ -881,6 +988,26 @@ export function SellerPortalPage() {
               placeholder="Tên sản phẩm"
               className="w-full border rounded px-3 py-2 text-sm"
             />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                value={prodForm.groupBuyMinQty}
+                onChange={(e) =>
+                  setProdForm({ ...prodForm, groupBuyMinQty: Number(e.target.value) })
+                }
+                placeholder="SL Mua chung tối thiểu (0 = tắt)"
+                className="border rounded px-3 py-2 text-xs"
+              />
+              <input
+                type="number"
+                value={prodForm.groupBuyPrice}
+                onChange={(e) =>
+                  setProdForm({ ...prodForm, groupBuyPrice: Number(e.target.value) })
+                }
+                placeholder="Giá Mua chung theo xóm (VNĐ)"
+                className="border rounded px-3 py-2 text-xs"
+              />
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={prodForm.categoryId}
@@ -1051,6 +1178,23 @@ export function SellerPortalPage() {
             </div>
           </div>
         </div>
+      )}
+      {showBarcodeModal && (
+        <BarcodeScannerModal
+          onClose={() => setShowBarcodeModal(false)}
+          onSelect={(item) => {
+            setProdForm((prev) => ({
+              ...prev,
+              barcode: item.barcode,
+              name: item.name,
+              categoryId: item.categoryId || prev.categoryId,
+              description: item.description,
+              price: item.suggestedPrice || prev.price,
+              images: item.imageUrl ? [item.imageUrl] : prev.images,
+            }));
+            setShowBarcodeModal(false);
+          }}
+        />
       )}
     </div>
   );

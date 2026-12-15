@@ -4,7 +4,7 @@ import { requireAuth } from './middleware';
 
 const upload = new Hono<AppEnv>();
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB for images & voice notes
 
 upload.post('/upload', requireAuth, async (c) => {
   const user = c.get('user')!;
@@ -13,16 +13,26 @@ upload.post('/upload', requireAuth, async (c) => {
   const folder = String(formData.get('folder') || 'general').replace(/[^a-z0-9_-]/gi, '');
 
   if (!(file instanceof File)) {
-    return c.json({ error: 'Không tìm thấy tệp ảnh tải lên' }, 400);
+    return c.json({ error: 'Không tìm thấy tệp tải lên' }, 400);
   }
   if (file.size > MAX_FILE_SIZE) {
-    return c.json({ error: 'Dung lượng ảnh vượt quá 5MB' }, 400);
+    return c.json({ error: 'Dung lượng tệp vượt quá 10MB' }, 400);
   }
-  if (!file.type.startsWith('image/')) {
-    return c.json({ error: 'Chỉ hỗ trợ định dạng ảnh (WebP, JPEG, PNG)' }, 400);
+  const isImage = file.type.startsWith('image/');
+  const isAudio = file.type.startsWith('audio/');
+  if (!isImage && !isAudio) {
+    return c.json({ error: 'Chỉ hỗ trợ ảnh (WebP/JPEG/PNG) hoặc ghi âm giọng nói (WebM/MP3/OGG)' }, 400);
   }
 
-  const ext = file.type === 'image/webp' ? 'webp' : file.type === 'image/png' ? 'png' : 'jpg';
+  let ext = 'bin';
+  if (file.type === 'image/webp') ext = 'webp';
+  else if (file.type === 'image/png') ext = 'png';
+  else if (isImage) ext = 'jpg';
+  else if (file.type.includes('webm')) ext = 'webm';
+  else if (file.type.includes('mpeg') || file.type.includes('mp3')) ext = 'mp3';
+  else if (file.type.includes('ogg')) ext = 'ogg';
+  else ext = 'm4a';
+
   const key = `${folder}/${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
   await c.env.BUCKET.put(key, await file.arrayBuffer(), {

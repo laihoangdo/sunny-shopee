@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   MapPin,
@@ -12,11 +12,18 @@ import {
   Package,
   ChevronDown,
   X,
+  Bell,
+  Newspaper,
+  Bike,
+  Boxes,
+  Coins,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocationArea } from '../context/LocationContext';
 import { useCart } from '../context/CartContext';
 import { useChat } from '../context/ChatContext';
+import { apiFetch } from '../lib/api';
+import { formatTime } from '../lib/format';
 
 const QUICK_KEYWORDS = ['Gạo ST25', 'Sữa tươi TH', 'Nước mắm', 'Mì Hảo Hảo', 'Dầu ăn', 'Nước giặt'];
 
@@ -47,6 +54,23 @@ export function ShopeeHeader({
   const [tmpP, setTmpP] = useState<number | null>(provinceId);
   const [tmpD, setTmpD] = useState<number | null>(districtId);
   const [tmpW, setTmpW] = useState<number | null>(wardId);
+  const [showNotif, setShowNotif] = useState(false);
+  const [notifs, setNotifs] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    const loadNotifs = () =>
+      apiFetch<{ notifications: any[]; unreadCount: number }>('/api/notifications')
+        .then((res) => {
+          setNotifs(res.notifications || []);
+          setUnreadCount(res.unreadCount || 0);
+        })
+        .catch(() => {});
+    loadNotifs();
+    const t = setInterval(loadNotifs, 20000);
+    return () => clearInterval(t);
+  }, [user]);
 
   const filteredDistricts = districts.filter((d) => !tmpP || d.provinceId === tmpP);
   const filteredWards = wards.filter((w) => !tmpD || w.districtId === tmpD);
@@ -86,9 +110,22 @@ export function ShopeeHeader({
               </span>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
+            <Link to="/community" className="inline-flex items-center gap-1 hover:underline font-medium">
+              <Newspaper className="w-3.5 h-3.5 text-yellow-200" /> Chợ Quê
+            </Link>
             <Link to="/seller" className="hidden md:inline-flex items-center gap-1 hover:underline">
               <Store className="w-3.5 h-3.5" /> Kênh Đại Lý
             </Link>
+            {(user?.role === 'VENDOR' || user?.role === 'ADMIN') && (
+              <Link to="/b2b-wholesale" className="hidden md:inline-flex items-center gap-1 hover:underline text-yellow-200 font-semibold">
+                <Boxes className="w-3.5 h-3.5" /> Chợ Sỉ B2B
+              </Link>
+            )}
+            {user?.role === 'DRIVER' && (
+              <Link to="/driver" className="inline-flex items-center gap-1 bg-emerald-400 text-gray-900 font-semibold px-2 py-0.5 rounded">
+                <Bike className="w-3.5 h-3.5" /> Shipper Xã
+              </Link>
+            )}
             {user?.role === 'ADMIN' && (
               <Link to="/admin" className="inline-flex items-center gap-1 bg-yellow-400 text-gray-900 font-semibold px-2 py-0.5 rounded">
                 <ShieldCheck className="w-3.5 h-3.5" /> Quản Trị Sàn
@@ -96,9 +133,56 @@ export function ShopeeHeader({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 relative">
             {user ? (
               <>
+                <span className="hidden sm:inline-flex items-center gap-1 bg-white/15 px-2 py-0.5 rounded-full text-yellow-200 font-bold">
+                  <Coins className="w-3.5 h-3.5" /> {(user.loyaltyPoints || 0).toLocaleString('vi-VN')} Xu
+                </span>
+                <button
+                  onClick={async () => {
+                    setShowNotif((s) => !s);
+                    if (unreadCount > 0) {
+                      await apiFetch('/api/notifications/read-all', { method: 'POST' }).catch(() => {});
+                      setUnreadCount(0);
+                    }
+                  }}
+                  className="relative inline-flex items-center gap-1 hover:underline cursor-pointer"
+                  title="Thông báo toàn Xã"
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 bg-yellow-300 text-gray-900 text-[9px] font-black min-w-[15px] h-4 px-1 rounded-full flex items-center justify-center">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+                {showNotif && (
+                  <div className="absolute right-0 top-7 w-80 bg-white text-gray-900 rounded-lg shadow-2xl border z-50 overflow-hidden">
+                    <div className="px-3 py-2 bg-orange-50 border-b font-bold text-xs text-[#ee4d2d] flex justify-between">
+                      <span>Thông báo & Tin đẩy toàn Xã</span>
+                      <button onClick={() => setShowNotif(false)} className="cursor-pointer">✕</button>
+                    </div>
+                    <div className="max-h-72 overflow-y-auto divide-y">
+                      {notifs.length === 0 ? (
+                        <div className="p-4 text-center text-gray-400 text-xs">Chưa có thông báo</div>
+                      ) : (
+                        notifs.map((n) => (
+                          <Link
+                            key={n.id}
+                            to={n.linkUrl || '/'}
+                            onClick={() => setShowNotif(false)}
+                            className="block p-3 hover:bg-gray-50"
+                          >
+                            <div className="font-bold text-xs text-gray-900">{n.title}</div>
+                            <div className="text-[11px] text-gray-600 mt-0.5">{n.body}</div>
+                            <div className="text-[10px] text-gray-400 mt-1">{formatTime(n.createdAt)}</div>
+                          </Link>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
                 <button
                   onClick={openChat}
                   className="inline-flex items-center gap-1 hover:underline cursor-pointer"

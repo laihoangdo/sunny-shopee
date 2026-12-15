@@ -15,9 +15,10 @@ import {
 } from '../db';
 import { requireRole } from './middleware';
 import { buildVietQrUrl, calculateBaseSeoScore, slugify } from '../lib/seo';
+import { invalidateWardCache } from '../lib/cache';
 
 const seller = new Hono<AppEnv>();
-seller.use('*', requireRole('VENDOR'));
+seller.use('*', requireRole('VENDOR', 'STAFF'));
 
 function parseImages(json: string): string[] {
   try {
@@ -28,15 +29,16 @@ function parseImages(json: string): string[] {
   }
 }
 
-async function getVendorShop(db: ReturnType<typeof getDb>, ownerId: number) {
-  const [shop] = await db.select().from(shops).where(eq(shops.ownerId, ownerId)).limit(1);
+async function getVendorShop(db: ReturnType<typeof getDb>, shopId: number | null | undefined) {
+  if (!shopId) return null;
+  const [shop] = await db.select().from(shops).where(eq(shops.id, shopId)).limit(1);
   return shop || null;
 }
 
-seller.get('/dashboard', async (c) => {
+seller.get('/dashboard', requireRole('VENDOR'), async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const now = Date.now();
@@ -86,7 +88,7 @@ seller.get('/dashboard', async (c) => {
 seller.get('/products', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const prodRows = await db
@@ -124,7 +126,7 @@ seller.get('/products', async (c) => {
 seller.post('/products', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
   if (shop.kycStatus === 'LOCKED') {
     return c.json({ error: 'Cửa hàng đang bị tạm khóa. Vui lòng liên hệ Admin.' }, 403);
@@ -149,10 +151,13 @@ seller.post('/products', async (c) => {
   const body = await c.req.json<{
     name: string;
     categoryId: number;
+    barcode?: string;
     description?: string;
     images?: string[];
     price: number;
     originalPrice?: number;
+    groupBuyMinQty?: number;
+    groupBuyPrice?: number;
     stock: number;
     variants?: Array<{ name: string; sku: string; price: number; stock: number }>;
   }>();
@@ -179,10 +184,13 @@ seller.post('/products', async (c) => {
       wardId: shop.wardId,
       name: body.name.trim(),
       slug: `${slugify(body.name)}-${now.toString().slice(-4)}`,
+      barcode: body.barcode?.trim() || null,
       description: body.description?.trim() || '',
       imagesJson: JSON.stringify(body.images || []),
       price: Number(body.price),
       originalPrice: body.originalPrice ? Number(body.originalPrice) : null,
+      groupBuyMinQty: body.groupBuyMinQty ? Number(body.groupBuyMinQty) : 0,
+      groupBuyPrice: body.groupBuyPrice ? Number(body.groupBuyPrice) : null,
       stock: Number(body.stock || 0),
       isPinned: shop.isPinned,
       packageTier: shop.packageTier,
@@ -192,6 +200,7 @@ seller.post('/products', async (c) => {
       updatedAt: now,
     })
     .returning();
+  await invalidateWardCache(c.env.CACHE_KV, shop.provinceId, shop.districtId, shop.wardId);
 
   if (body.variants && body.variants.length > 0) {
     for (const v of body.variants) {
@@ -214,7 +223,7 @@ seller.put('/products/:id', async (c) => {
   const user = c.get('user')!;
   const id = Number(c.req.param('id'));
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const [existing] = await db
@@ -271,7 +280,7 @@ seller.patch('/products/:id/toggle', async (c) => {
   const user = c.get('user')!;
   const id = Number(c.req.param('id'));
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const [existing] = await db
@@ -292,7 +301,7 @@ seller.delete('/products/:id', async (c) => {
   const user = c.get('user')!;
   const id = Number(c.req.param('id'));
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   await db.delete(products).where(and(eq(products.id, id), eq(products.shopId, shop.id)));
@@ -305,7 +314,7 @@ seller.post('/products/:id/boost', async (c) => {
   const id = Number(c.req.param('id'));
   const { duration } = await c.req.json<{ duration: '24h' | '7d' }>();
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const cost = duration === '7d' ? 3 : 1;
@@ -353,6 +362,8 @@ seller.post('/products/:id/boost', async (c) => {
     })
     .where(eq(products.id, id));
 
+  await invalidateWardCache(c.env.CACHE_KV, shop.provinceId, shop.districtId, shop.wardId);
+
   return c.json({
     ok: true,
     remainingCredits: shop.boostCredits - cost,
@@ -367,7 +378,7 @@ seller.post('/products/:id/flash-sale', async (c) => {
   const id = Number(c.req.param('id'));
   const { flashSalePrice, hours } = await c.req.json<{ flashSalePrice: number; hours?: number }>();
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const [prod] = await db
@@ -395,7 +406,7 @@ seller.post('/products/:id/flash-sale', async (c) => {
 seller.get('/orders', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const shopOrders = await db
@@ -431,7 +442,7 @@ seller.patch('/orders/:id/status', async (c) => {
   const id = Number(c.req.param('id'));
   const { status } = await c.req.json<{ status: 'PREPARING' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED' }>();
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const [existing] = await db
@@ -457,7 +468,7 @@ seller.patch('/orders/:id/status', async (c) => {
 seller.get('/vouchers', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const rows = await db
@@ -471,7 +482,7 @@ seller.get('/vouchers', async (c) => {
 seller.post('/vouchers', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const body = await c.req.json<{
@@ -517,7 +528,7 @@ seller.delete('/vouchers/:id', async (c) => {
   const user = c.get('user')!;
   const id = Number(c.req.param('id'));
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   await db.delete(vouchers).where(and(eq(vouchers.id, id), eq(vouchers.shopId, shop.id)));
@@ -528,7 +539,7 @@ seller.delete('/vouchers/:id', async (c) => {
 seller.get('/plans', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const [plans, transactions, shopBanners] = await Promise.all([
@@ -564,13 +575,14 @@ seller.get('/plans', async (c) => {
 seller.post('/transactions', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const body = await c.req.json<{
-    txType: 'SUBSCRIPTION' | 'BOOST_PACK' | 'BANNER_AD';
+    txType: 'SUBSCRIPTION' | 'BOOST_PACK' | 'BANNER_AD' | 'BROADCAST_PACK' | 'WALLET_TOPUP';
     planId?: number;
     boostQuantity?: number;
+    broadcastQuantity?: number;
     amount?: number;
     bannerTitle?: string;
     bannerSubtitle?: string;
@@ -579,6 +591,7 @@ seller.post('/transactions', async (c) => {
 
   let amount = Number(body.amount || 0);
   let boostQuantity = Number(body.boostQuantity || 0);
+  let broadcastQuantity = Number(body.broadcastQuantity || 0);
   let planId: number | null = null;
 
   if (body.txType === 'SUBSCRIPTION') {
@@ -590,6 +603,7 @@ seller.post('/transactions', async (c) => {
     if (!plan) return c.json({ error: 'Không tìm thấy gói cước' }, 404);
     amount = plan.priceMonthly;
     boostQuantity = plan.boostCreditsIncluded;
+    broadcastQuantity = plan.broadcastCreditsIncluded;
     planId = plan.id;
   } else if (body.txType === 'BANNER_AD') {
     amount = amount || 299000;
@@ -618,6 +632,7 @@ seller.post('/transactions', async (c) => {
       txType: body.txType,
       planId,
       boostQuantity,
+      broadcastQuantity,
       durationDays: 30,
       amount,
       transferContent: `NAPGOI_${shop.id}_TMP`,
@@ -654,7 +669,7 @@ seller.patch('/transactions/:id/receipt', async (c) => {
   const id = Number(c.req.param('id'));
   const { receiptImageUrl } = await c.req.json<{ receiptImageUrl: string }>();
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   await db
@@ -669,7 +684,7 @@ seller.patch('/transactions/:id/receipt', async (c) => {
 seller.get('/shop', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
   return c.json({ shop });
 });
@@ -677,7 +692,7 @@ seller.get('/shop', async (c) => {
 seller.put('/shop', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
-  const shop = await getVendorShop(db, user.id);
+  const shop = await getVendorShop(db, user.shopId);
   if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
   const body = await c.req.json<{

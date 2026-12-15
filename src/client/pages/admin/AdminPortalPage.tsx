@@ -15,17 +15,23 @@ import {
   Unlock,
   LogOut,
   Plus,
+  Bike,
+  Newspaper,
+  Boxes,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLocationArea } from '../../context/LocationContext';
 import { useChat } from '../../context/ChatContext';
 import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
+import { AdminCommunityPanel, AdminDriversPanel, AdminWebhookCard } from './AdminV2Panels';
 
 type AdminTab =
   | 'dashboard'
   | 'monetization'
   | 'shops'
+  | 'drivers'
+  | 'community'
   | 'catalog'
   | 'vouchers'
   | 'locations'
@@ -159,6 +165,8 @@ export function AdminPortalPage() {
             { id: 'dashboard', label: 'Doanh thu Sàn & GMV', icon: LayoutDashboard },
             { id: 'monetization', label: 'Gói Cước & Duyệt VietQR', icon: Crown },
             { id: 'shops', label: 'Quản lý Đại lý (KYC)', icon: Store },
+            { id: 'drivers', label: 'Shipper / Xe ôm Xã', icon: Bike },
+            { id: 'community', label: 'Kiểm duyệt Chợ Quê', icon: Newspaper },
             { id: 'catalog', label: 'Danh mục & Banner', icon: Layers },
             { id: 'vouchers', label: 'Voucher Trợ Giá Sàn', icon: Tag },
             { id: 'locations', label: 'Địa giới 3 Cấp', icon: MapPin },
@@ -181,6 +189,15 @@ export function AdminPortalPage() {
             );
           })}
         </nav>
+
+        <div className="px-2 pb-2">
+          <Link
+            to="/b2b-wholesale"
+            className="w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+          >
+            <Boxes className="w-4 h-4" /> Quản Lý Chợ Sỉ B2B →
+          </Link>
+        </div>
 
         <div className="p-3 border-t border-gray-800 space-y-2">
           <button
@@ -238,8 +255,18 @@ export function AdminPortalPage() {
                 </div>
               </div>
             </div>
+            <AdminWebhookCard
+              pendingTx={transactions.find((t) => t.status === 'PENDING')}
+              onSuccess={loadAll}
+            />
           </div>
         )}
+
+        {/* TAB V2: DRIVERS */}
+        {tab === 'drivers' && <AdminDriversPanel />}
+
+        {/* TAB V2: COMMUNITY MODERATION */}
+        {tab === 'community' && <AdminCommunityPanel />}
 
         {/* TAB 2: PLANS & VIETQR APPROVAL */}
         {tab === 'monetization' && (

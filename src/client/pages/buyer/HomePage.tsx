@@ -15,10 +15,13 @@ import {
   Home,
   Baby,
   Apple,
+  Coins,
+  Users,
 } from 'lucide-react';
 import { ShopeeHeader } from '../../components/ShopeeHeader';
 import { ProductCard, type ProductCardItem } from '../../components/ProductCard';
 import { useLocationArea } from '../../context/LocationContext';
+import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { formatVnd } from '../../lib/format';
 
@@ -35,6 +38,7 @@ const ICON_MAP: Record<string, React.ReactNode> = {
 };
 
 export function HomePage() {
+  const { user, refreshUser } = useAuth();
   const { provinceId, districtId, wardId, locationLabel } = useLocationArea();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQ = searchParams.get('q') || '';
@@ -43,7 +47,9 @@ export function HomePage() {
   const [categories, setCategories] = useState<any[]>([]);
   const [flashSales, setFlashSales] = useState<ProductCardItem[]>([]);
   const [platformVouchers, setPlatformVouchers] = useState<any[]>([]);
+  const [groupBuys, setGroupBuys] = useState<any[]>([]);
   const [products, setProducts] = useState<ProductCardItem[]>([]);
+  const [checkinMsg, setCheckinMsg] = useState('');
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
 
   const [bannerIdx, setBannerIdx] = useState(0);
@@ -85,6 +91,10 @@ export function HomePage() {
         setFlashSales(data.flashSales || []);
         setPlatformVouchers(data.platformVouchers || []);
       })
+      .catch(() => {});
+
+    apiFetch<any>(`/api/group-buys${wardId ? `?wardId=${wardId}` : ''}`)
+      .then((res) => setGroupBuys(res.groupBuys || []))
       .catch(() => {});
   }, [provinceId, districtId, wardId]);
 
@@ -182,6 +192,75 @@ export function HomePage() {
             )}
           </section>
         )}
+
+        {/* V2: Daily Check-in Loyalty Xu Banner + Active Group Buys */}
+        <section className="grid md:grid-cols-12 gap-3">
+          <div className="md:col-span-5 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-sm p-4 flex items-center justify-between gap-3 shadow-xs">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-yellow-100 flex items-center gap-1">
+                <Coins className="w-4 h-4" /> Điểm Danh Nhận Xu Mỗi Ngày
+              </div>
+              <div className="text-sm font-black mt-0.5">
+                {user
+                  ? `Bạn đang có ${(user.loyaltyPoints || 0).toLocaleString('vi-VN')} Xu (Chuỗi ${user.checkinStreak || 0}/7 ngày)`
+                  : 'Đăng nhập để nhận 100–500 Xu trừ tiền hàng!'}
+              </div>
+              {checkinMsg && <div className="text-[11px] text-yellow-100 mt-1">{checkinMsg}</div>}
+            </div>
+            <button
+              onClick={async () => {
+                if (!user) return;
+                try {
+                  const res = await apiFetch<any>('/api/loyalty/checkin', { method: 'POST' });
+                  setCheckinMsg(`+${res.reward} Xu thành công! Chuỗi ${res.streak}/7 ngày.`);
+                  refreshUser();
+                } catch (err: any) {
+                  setCheckinMsg(err?.message || 'Đã điểm danh hôm nay');
+                }
+              }}
+              className="bg-white text-[#ee4d2d] hover:bg-yellow-50 px-3.5 py-2 rounded text-xs font-black shrink-0 shadow cursor-pointer"
+            >
+              Điểm Danh
+            </button>
+          </div>
+
+          <div className="md:col-span-7 bg-white rounded-sm p-3.5 shadow-xs border border-orange-100">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-black text-[#ee4d2d] flex items-center gap-1 uppercase">
+                <Users className="w-4 h-4" /> Mua Chung Theo Xóm (Giá Sỉ)
+              </span>
+              <Link to="/community" className="text-[11px] text-[#ee4d2d] hover:underline font-semibold">
+                Xem Chợ Quê →
+              </Link>
+            </div>
+            {groupBuys.length === 0 ? (
+              <div className="text-xs text-gray-500 py-2">
+                Chưa có nhóm mua chung mở tại xã. Vào chi tiết sản phẩm để tạo nhóm mua chung cùng hàng xóm!
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-2">
+                {groupBuys.slice(0, 2).map((gb) => (
+                  <div key={gb.id} className="border rounded p-2 flex items-center justify-between gap-2 bg-orange-50/40">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-gray-900 truncate">{gb.productName}</div>
+                      <div className="text-[11px] text-gray-600">
+                        {gb.hamletName} •{' '}
+                        <strong className="text-[#ee4d2d]">{formatVnd(gb.groupPrice)}</strong> (Còn thiếu{' '}
+                        {Math.max(0, gb.targetQty - gb.currentQty)} suất)
+                      </div>
+                    </div>
+                    <Link
+                      to={`/product/${gb.productId}`}
+                      className="bg-[#ee4d2d] text-white text-[11px] font-bold px-2.5 py-1.5 rounded shrink-0"
+                    >
+                      Tham gia
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Platform Vouchers Strip */}
         {platformVouchers.length > 0 && (

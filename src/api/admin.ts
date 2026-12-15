@@ -15,9 +15,11 @@ import {
   users,
   vouchers,
   wards,
+  wholesaleOrders,
 } from '../db';
 import { requireRole } from './middleware';
 import { calculateBaseSeoScore, slugify } from '../lib/seo';
+import { invalidateWardCache } from '../lib/cache';
 
 const admin = new Hono<AppEnv>();
 admin.use('*', requireRole('ADMIN'));
@@ -25,19 +27,23 @@ admin.use('*', requireRole('ADMIN'));
 // DASHBOARD: GMV + ADMIN SAAS REVENUE
 admin.get('/dashboard', async (c) => {
   const db = getDb(c.env.DB);
-  const [orderRows, txRows, shopRows, userCount] = await Promise.all([
+  const [orderRows, txRows, shopRows, userCount, b2bRows] = await Promise.all([
     db.select().from(orders),
     db.select().from(planTransactions),
     db.select().from(shops),
     db.select({ cnt: sql<number>`COUNT(*)` }).from(users),
+    db.select().from(wholesaleOrders),
   ]);
 
   const gmv = orderRows
     .filter((o) => o.status !== 'CANCELLED')
     .reduce((sum, o) => sum + o.totalAmount, 0);
 
-  const approvedTx = txRows.filter((t) => t.status === 'APPROVED');
-  const saasRevenue = approvedTx.reduce((sum, t) => sum + t.amount, 0);
+  const approvedTx = txRows.filter((t) => t.status === 'APPROVED' || t.status === 'PAID');
+  const b2bCommission = b2bRows
+    .filter((w) => w.status !== 'CANCELLED')
+    .reduce((sum, w) => sum + w.commissionAmount, 0);
+  const saasRevenue = approvedTx.reduce((sum, t) => sum + t.amount, 0) + b2bCommission;
   const pendingTxCount = txRows.filter((t) => t.status === 'PENDING').length;
   const activeShops = shopRows.filter((s) => s.kycStatus === 'APPROVED').length;
   const pendingShops = shopRows.filter((s) => s.kycStatus === 'PENDING').length;
@@ -47,12 +53,14 @@ admin.get('/dashboard', async (c) => {
     stats: {
       gmv,
       saasRevenue,
+      b2bCommission,
       totalOrders: orderRows.length,
       activeShops,
       pendingShops,
       pendingTxCount,
       totalUsers: Number(userCount[0]?.cnt || 0),
       disputedOrders,
+      webhookSecretPreview: (c.env.PAYMENT_WEBHOOK_SECRET || 'choxa-sepay-webhook-secret-2026').slice(0, 12) + '...',
     },
   });
 });
@@ -214,6 +222,7 @@ admin.post('/transactions/:id/approve', async (c) => {
           planExpiresAt: newExpiry,
           maxProducts: plan.maxProducts,
           boostCredits: shop.boostCredits + plan.boostCreditsIncluded,
+          broadcastCredits: shop.broadcastCredits + plan.broadcastCreditsIncluded,
           packageTier: plan.tierLevel,
           isPinned: plan.autoPinTop,
           badgeText: plan.badgeText,
@@ -244,6 +253,16 @@ admin.post('/transactions/:id/approve', async (c) => {
       .update(shops)
       .set({ boostCredits: shop.boostCredits + tx.boostQuantity })
       .where(eq(shops.id, shop.id));
+  } else if (tx.txType === 'BROADCAST_PACK') {
+    await db
+      .update(shops)
+      .set({ broadcastCredits: shop.broadcastCredits + tx.broadcastQuantity })
+      .where(eq(shops.id, shop.id));
+  } else if (tx.txType === 'WALLET_TOPUP') {
+    await db
+      .update(shops)
+      .set({ walletBalance: shop.walletBalance + tx.amount })
+      .where(eq(shops.id, shop.id));
   } else if (tx.txType === 'BANNER_AD') {
     await db
       .update(banners)
@@ -251,6 +270,7 @@ admin.post('/transactions/:id/approve', async (c) => {
       .where(eq(banners.shopId, shop.id));
   }
 
+  await invalidateWardCache(c.env.CACHE_KV, shop.provinceId, shop.districtId, shop.wardId);
   return c.json({ ok: true });
 });
 
@@ -381,7 +401,11 @@ admin.patch('/banners/:id/status', async (c) => {
   const id = Number(c.req.param('id'));
   const { status } = await c.req.json<{ status: 'ACTIVE' | 'REJECTED' | 'EXPIRED' }>();
   const db = getDb(c.env.DB);
+  const [b] = await db.select().from(banners).where(eq(banners.id, id)).limit(1);
   await db.update(banners).set({ status }).where(eq(banners.id, id));
+  if (b) {
+    await invalidateWardCache(c.env.CACHE_KV, b.provinceId, b.districtId, b.wardId);
+  }
   return c.json({ ok: true });
 });
 

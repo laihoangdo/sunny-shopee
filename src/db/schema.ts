@@ -33,7 +33,7 @@ export const wards = sqliteTable(
   (table) => [index('idx_wards_district_id').on(table.districtId)]
 );
 
-// 2. USERS & AUTH
+// 2. USERS & AUTH (V2: DRIVER, STAFF, LOYALTY POINTS & DAILY CHECK-IN)
 export const users = sqliteTable(
   'users',
   {
@@ -43,13 +43,19 @@ export const users = sqliteTable(
     fullName: text('full_name').notNull(),
     phone: text('phone'),
     avatarUrl: text('avatar_url'),
-    role: text('role', { enum: ['USER', 'VENDOR', 'ADMIN'] })
+    role: text('role', { enum: ['USER', 'VENDOR', 'ADMIN', 'DRIVER', 'STAFF'] })
       .notNull()
       .default('USER'),
     provinceId: integer('province_id').references(() => provinces.id),
     districtId: integer('district_id').references(() => districts.id),
     wardId: integer('ward_id').references(() => wards.id),
     addressDetail: text('address_detail'),
+    loyaltyPoints: integer('loyalty_points').notNull().default(0),
+    checkinStreak: integer('checkin_streak').notNull().default(0),
+    lastCheckinAt: integer('last_checkin_at'),
+    driverStatus: text('driver_status', { enum: ['NONE', 'PENDING', 'APPROVED'] })
+      .notNull()
+      .default('NONE'),
     isActive: integer('is_active').notNull().default(1),
     createdAt: integer('created_at').notNull(),
   },
@@ -59,16 +65,17 @@ export const users = sqliteTable(
   ]
 );
 
-// 3. SUBSCRIPTION PLANS (B2B SAAS MONETIZATION)
+// 3. SUBSCRIPTION PLANS (V2: broadcast_credits)
 export const subscriptionPlans = sqliteTable('subscription_plans', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  code: text('code').notNull().unique(), // FREE, PRO, EXCLUSIVE
+  code: text('code').notNull().unique(),
   name: text('name').notNull(),
   description: text('description').notNull(),
-  priceMonthly: integer('price_monthly').notNull().default(0), // VND
-  maxProducts: integer('max_products').notNull().default(10), // -1 = unlimited
+  priceMonthly: integer('price_monthly').notNull().default(0),
+  maxProducts: integer('max_products').notNull().default(10),
   boostCreditsIncluded: integer('boost_credits_included').notNull().default(0),
-  tierLevel: integer('tier_level').notNull().default(0), // 0=Free, 1=Pro, 2=Exclusive
+  broadcastCreditsIncluded: integer('broadcast_credits_included').notNull().default(0),
+  tierLevel: integer('tier_level').notNull().default(0),
   autoPinTop: integer('auto_pin_top').notNull().default(0),
   includesHomeBanner: integer('includes_home_banner').notNull().default(0),
   freeFlashSale: integer('free_flash_sale').notNull().default(0),
@@ -77,7 +84,7 @@ export const subscriptionPlans = sqliteTable('subscription_plans', {
   createdAt: integer('created_at').notNull(),
 });
 
-// 4. SHOPS (VENDORS / LOCAL GROCERY STORES)
+// 4. SHOPS (V2: broadcast_credits, wallet_balance)
 export const shops = sqliteTable(
   'shops',
   {
@@ -108,6 +115,8 @@ export const shops = sqliteTable(
     planExpiresAt: integer('plan_expires_at'),
     maxProducts: integer('max_products').notNull().default(10),
     boostCredits: integer('boost_credits').notNull().default(0),
+    broadcastCredits: integer('broadcast_credits').notNull().default(0),
+    walletBalance: integer('wallet_balance').notNull().default(500000),
     packageTier: integer('package_tier').notNull().default(0),
     isPinned: integer('is_pinned').notNull().default(0),
     badgeText: text('badge_text'),
@@ -130,7 +139,7 @@ export const shops = sqliteTable(
   ]
 );
 
-// 5. PLAN & AD TRANSACTIONS (VIETQR MONETIZATION FOR ADMIN)
+// 5. PLAN & AD TRANSACTIONS (V2: BROADCAST_PACK, WALLET_TOPUP, PAID status)
 export const planTransactions = sqliteTable(
   'plan_transactions',
   {
@@ -138,14 +147,17 @@ export const planTransactions = sqliteTable(
     shopId: integer('shop_id')
       .notNull()
       .references(() => shops.id, { onDelete: 'cascade' }),
-    txType: text('tx_type', { enum: ['SUBSCRIPTION', 'BOOST_PACK', 'BANNER_AD'] }).notNull(),
+    txType: text('tx_type', {
+      enum: ['SUBSCRIPTION', 'BOOST_PACK', 'BANNER_AD', 'BROADCAST_PACK', 'WALLET_TOPUP'],
+    }).notNull(),
     planId: integer('plan_id').references(() => subscriptionPlans.id),
     boostQuantity: integer('boost_quantity').notNull().default(0),
+    broadcastQuantity: integer('broadcast_quantity').notNull().default(0),
     durationDays: integer('duration_days').notNull().default(30),
     amount: integer('amount').notNull(),
     transferContent: text('transfer_content').notNull(),
     receiptImageUrl: text('receipt_image_url'),
-    status: text('status', { enum: ['PENDING', 'APPROVED', 'REJECTED'] })
+    status: text('status', { enum: ['PENDING', 'APPROVED', 'PAID', 'REJECTED'] })
       .notNull()
       .default('PENDING'),
     adminNote: text('admin_note'),
@@ -158,7 +170,7 @@ export const planTransactions = sqliteTable(
   ]
 );
 
-// 6. BANNERS (LOCAL ADS + PLATFORM BANNERS)
+// 6. BANNERS
 export const banners = sqliteTable(
   'banners',
   {
@@ -197,7 +209,7 @@ export const categories = sqliteTable('categories', {
   isActive: integer('is_active').notNull().default(1),
 });
 
-// 8. PRODUCTS (WITH HYPER-LOCAL SEO RANKING)
+// 8. PRODUCTS (V2: barcode, group_buy_min_qty, group_buy_price)
 export const products = sqliteTable(
   'products',
   {
@@ -219,10 +231,13 @@ export const products = sqliteTable(
       .references(() => wards.id),
     name: text('name').notNull(),
     slug: text('slug').notNull(),
+    barcode: text('barcode'),
     description: text('description').notNull().default(''),
-    imagesJson: text('images_json').notNull().default('[]'), // JSON string array of URLs
+    imagesJson: text('images_json').notNull().default('[]'),
     price: integer('price').notNull(),
     originalPrice: integer('original_price'),
+    groupBuyMinQty: integer('group_buy_min_qty').default(0),
+    groupBuyPrice: integer('group_buy_price'),
     stock: integer('stock').notNull().default(0),
     salesCount: integer('sales_count').notNull().default(0),
     ratingAvg: real('rating_avg').notNull().default(5.0),
@@ -231,7 +246,7 @@ export const products = sqliteTable(
     flashSalePrice: integer('flash_sale_price'),
     flashSaleEndsAt: integer('flash_sale_ends_at'),
     isPinned: integer('is_pinned').notNull().default(0),
-    boostLevel: integer('boost_level').notNull().default(0), // 0=none, 1=24h boost, 2=7d boost
+    boostLevel: integer('boost_level').notNull().default(0),
     boostExpiresAt: integer('boost_expires_at'),
     packageTier: integer('package_tier').notNull().default(0),
     seoScore: integer('seo_score').notNull().default(0),
@@ -249,7 +264,7 @@ export const products = sqliteTable(
   ]
 );
 
-// 9. PRODUCT VARIANTS (SKUs)
+// 9. PRODUCT VARIANTS
 export const productVariants = sqliteTable(
   'product_variants',
   {
@@ -257,7 +272,7 @@ export const productVariants = sqliteTable(
     productId: integer('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(), // e.g., "Gói 5kg", "Màu Đỏ - Size L"
+    name: text('name').notNull(),
     sku: text('sku').notNull(),
     price: integer('price').notNull(),
     stock: integer('stock').notNull().default(0),
@@ -299,7 +314,7 @@ export const cartItems = sqliteTable(
   ]
 );
 
-// 11. VOUCHERS (SHOP VOUCHERS & PLATFORM HYPER-LOCAL VOUCHERS)
+// 11. VOUCHERS
 export const vouchers = sqliteTable(
   'vouchers',
   {
@@ -326,7 +341,7 @@ export const vouchers = sqliteTable(
   ]
 );
 
-// 12. ORDERS & ORDER ITEMS
+// 12. ORDERS & ORDER ITEMS (V2: CREDIT_BOOK, 3 Delivery Methods, Driver, Bus Station, Pickup, Loyalty Points)
 export const orders = sqliteTable(
   'orders',
   {
@@ -338,12 +353,20 @@ export const orders = sqliteTable(
     shopId: integer('shop_id')
       .notNull()
       .references(() => shops.id),
+    driverId: integer('driver_id').references(() => users.id),
     status: text('status', {
-      enum: ['PENDING', 'PREPARING', 'SHIPPING', 'COMPLETED', 'CANCELLED', 'DISPUTED'],
+      enum: ['PENDING', 'PREPARING', 'WAITING_DRIVER', 'SHIPPING', 'COMPLETED', 'CANCELLED', 'DISPUTED'],
     })
       .notNull()
       .default('PENDING'),
-    paymentMethod: text('payment_method', { enum: ['COD', 'VIETQR'] })
+    deliveryMethod: text('delivery_method', {
+      enum: ['LOCAL_DRIVER', 'BUS_STATION', 'PICKUP'],
+    })
+      .notNull()
+      .default('LOCAL_DRIVER'),
+    pickupSlot: text('pickup_slot'),
+    busInfoJson: text('bus_info_json'), // { busName, licensePlate, phone, departureTime }
+    paymentMethod: text('payment_method', { enum: ['COD', 'VIETQR', 'CREDIT_BOOK'] })
       .notNull()
       .default('COD'),
     paymentStatus: text('payment_status', { enum: ['UNPAID', 'PAID'] })
@@ -353,6 +376,7 @@ export const orders = sqliteTable(
     shippingFee: integer('shipping_fee').notNull().default(0),
     shopVoucherDiscount: integer('shop_voucher_discount').notNull().default(0),
     platformVoucherDiscount: integer('platform_voucher_discount').notNull().default(0),
+    loyaltyPointsUsed: integer('loyalty_points_used').notNull().default(0),
     totalAmount: integer('total_amount').notNull(),
     receiverName: text('receiver_name').notNull(),
     receiverPhone: text('receiver_phone').notNull(),
@@ -375,6 +399,7 @@ export const orders = sqliteTable(
   (table) => [
     index('idx_orders_user_id').on(table.userId),
     index('idx_orders_shop_id').on(table.shopId),
+    index('idx_orders_driver_id').on(table.driverId),
     index('idx_orders_ward_id').on(table.wardId),
     index('idx_orders_district_id').on(table.districtId),
     index('idx_orders_status').on(table.status),
@@ -423,7 +448,7 @@ export const reviews = sqliteTable(
   (table) => [index('idx_reviews_product_id').on(table.productId)]
 );
 
-// 14. 2-WAY CHAT (USER <-> VENDOR & VENDOR <-> ADMIN)
+// 14. 2-WAY CHAT (V2: VOICE, DRAFT_ORDER, DEBT_QR)
 export const conversations = sqliteTable(
   'conversations',
   {
@@ -455,15 +480,26 @@ export const messages = sqliteTable(
     senderId: integer('sender_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    senderRole: text('sender_role', { enum: ['USER', 'VENDOR', 'ADMIN'] }).notNull(),
+    senderRole: text('sender_role', {
+      enum: ['USER', 'VENDOR', 'ADMIN', 'DRIVER', 'STAFF'],
+    }).notNull(),
     messageType: text('message_type', {
-      enum: ['TEXT', 'IMAGE', 'PRODUCT_CARD', 'ORDER_CARD', 'PLAN_CARD'],
+      enum: [
+        'TEXT',
+        'IMAGE',
+        'VOICE',
+        'PRODUCT_CARD',
+        'ORDER_CARD',
+        'PLAN_CARD',
+        'DRAFT_ORDER',
+        'DEBT_QR',
+      ],
     })
       .notNull()
       .default('TEXT'),
     content: text('content').notNull().default(''),
     attachmentUrl: text('attachment_url'),
-    metadataJson: text('metadata_json'), // Product/Order/Plan card payload
+    metadataJson: text('metadata_json'),
     isRead: integer('is_read').notNull().default(0),
     createdAt: integer('created_at').notNull(),
   },
@@ -471,4 +507,273 @@ export const messages = sqliteTable(
     index('idx_messages_conversation_id').on(table.conversationId),
     index('idx_messages_created_at').on(table.createdAt),
   ]
+);
+
+// ==================== V2 NEW TABLES ====================
+
+// 15. NOTIFICATIONS (LOCAL BROADCAST & SYSTEM ALERTS)
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    shopId: integer('shop_id').references(() => shops.id, { onDelete: 'set null' }),
+    type: text('type', { enum: ['BROADCAST', 'ORDER', 'LOYALTY', 'SYSTEM'] })
+      .notNull()
+      .default('BROADCAST'),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    imageUrl: text('image_url'),
+    linkUrl: text('link_url').default('/'),
+    isRead: integer('is_read').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_notifications_user_id').on(table.userId),
+    index('idx_notifications_is_read').on(table.isRead),
+  ]
+);
+
+// 16. LOCAL KEYWORD ADS (AUCTION / BIDDING)
+export const keywordBids = sqliteTable(
+  'keyword_bids',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    keyword: text('keyword').notNull(),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    wardId: integer('ward_id')
+      .notNull()
+      .references(() => wards.id, { onDelete: 'cascade' }),
+    bidAmount: integer('bid_amount').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_keyword_bids_ward_kw').on(table.wardId, table.keyword),
+    index('idx_keyword_bids_expires').on(table.expiresAt),
+  ]
+);
+
+// 17. B2B WHOLESALE MARKETPLACE (TỔNG KHO -> TẠP HÓA)
+export const wholesaleProducts = sqliteTable('wholesale_products', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  supplierName: text('supplier_name').notNull(),
+  name: text('name').notNull(),
+  unitLabel: text('unit_label').notNull().default('Thùng'),
+  minQty: integer('min_qty').notNull().default(5),
+  wholesalePrice: integer('wholesale_price').notNull(),
+  retailSuggestedPrice: integer('retail_suggested_price').notNull(),
+  commissionRate: real('commission_rate').notNull().default(0.03), // 3% platform commission
+  stock: integer('stock').notNull().default(100),
+  imageUrl: text('image_url'),
+  description: text('description').default(''),
+  isActive: integer('is_active').notNull().default(1),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const wholesaleOrders = sqliteTable(
+  'wholesale_orders',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    orderCode: text('order_code').notNull().unique(),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    wholesaleProductId: integer('wholesale_product_id')
+      .notNull()
+      .references(() => wholesaleProducts.id),
+    productName: text('product_name').notNull(),
+    quantity: integer('quantity').notNull(),
+    unitPrice: integer('unit_price').notNull(),
+    totalAmount: integer('total_amount').notNull(),
+    commissionAmount: integer('commission_amount').notNull().default(0),
+    status: text('status', { enum: ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'] })
+      .notNull()
+      .default('PENDING'),
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [index('idx_wholesale_orders_shop').on(table.shopId)]
+);
+
+// 18. MULTI-STAFF ACCOUNTS (SHOP_STAFFS)
+export const shopStaffs = sqliteTable(
+  'shop_staffs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    permissionsJson: text('permissions_json').notNull().default('["ORDER","CHAT"]'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [index('idx_shop_staffs_shop').on(table.shopId)]
+);
+
+// 19. LOCAL CREDIT BOOK (SỔ GHI NỢ KHÁCH QUEN)
+export const shopCreditCustomers = sqliteTable(
+  'shop_credit_customers',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    customerId: integer('customer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    creditLimit: integer('credit_limit').notNull().default(2000000),
+    isEnabled: integer('is_enabled').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [index('idx_credit_cust_shop').on(table.shopId, table.customerId)]
+);
+
+export const debtRecords = sqliteTable(
+  'debt_records',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    customerId: integer('customer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    orderId: integer('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    amount: integer('amount').notNull(),
+    status: text('status', { enum: ['UNPAID', 'PAID'] })
+      .notNull()
+      .default('UNPAID'),
+    dueDate: integer('due_date'),
+    note: text('note').default(''),
+    createdAt: integer('created_at').notNull(),
+    paidAt: integer('paid_at'),
+  },
+  (table) => [
+    index('idx_debt_shop_id').on(table.shopId),
+    index('idx_debt_customer_id').on(table.customerId),
+  ]
+);
+
+// 20. GROUP BUY (MUA CHUNG THEO XÓM / THÔN)
+export const groupBuys = sqliteTable(
+  'group_buys',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    creatorId: integer('creator_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    wardId: integer('ward_id')
+      .notNull()
+      .references(() => wards.id),
+    hamletName: text('hamlet_name').notNull().default('Xóm 1'),
+    targetQty: integer('target_qty').notNull().default(5),
+    currentQty: integer('current_qty').notNull().default(1),
+    groupPrice: integer('group_price').notNull(),
+    status: text('status', { enum: ['OPEN', 'COMPLETED', 'EXPIRED'] })
+      .notNull()
+      .default('OPEN'),
+    expiresAt: integer('expires_at').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_group_buys_ward').on(table.wardId),
+    index('idx_group_buys_status').on(table.status),
+  ]
+);
+
+export const groupBuyParticipants = sqliteTable(
+  'group_buy_participants',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    groupBuyId: integer('group_buy_id')
+      .notNull()
+      .references(() => groupBuys.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    quantity: integer('quantity').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [index('idx_gb_part_group').on(table.groupBuyId)]
+);
+
+// 21. MASTER CATALOG (BARCODE SCANNER PRODUCT DATABASE)
+export const masterCatalog = sqliteTable('master_catalog', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  barcode: text('barcode').notNull().unique(),
+  name: text('name').notNull(),
+  categoryId: integer('category_id').references(() => categories.id),
+  imageUrl: text('image_url').notNull(),
+  description: text('description').notNull().default(''),
+  suggestedPrice: integer('suggested_price').notNull().default(0),
+});
+
+// 22. COMMUNITY FEED (CHỢ QUÊ / RAO VẶT XÃ)
+export const communityPosts = sqliteTable(
+  'community_posts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    authorId: integer('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    shopId: integer('shop_id').references(() => shops.id, { onDelete: 'set null' }),
+    productId: integer('product_id').references(() => products.id, { onDelete: 'set null' }),
+    provinceId: integer('province_id')
+      .notNull()
+      .references(() => provinces.id),
+    districtId: integer('district_id')
+      .notNull()
+      .references(() => districts.id),
+    wardId: integer('ward_id')
+      .notNull()
+      .references(() => wards.id),
+    postType: text('post_type', { enum: ['RAO_VAT', 'HANG_MOI_VE', 'TIM_DO'] })
+      .notNull()
+      .default('RAO_VAT'),
+    title: text('title').notNull(),
+    content: text('content').notNull(),
+    imageUrl: text('image_url'),
+    status: text('status', { enum: ['APPROVED', 'HIDDEN'] })
+      .notNull()
+      .default('APPROVED'),
+    likesCount: integer('likes_count').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_community_ward').on(table.wardId),
+    index('idx_community_district').on(table.districtId),
+  ]
+);
+
+// 23. SHOP LOYALTY (TÍCH ĐIỂM / ĐỔI VỎ THEO TỪNG ĐẠI LÝ)
+export const shopLoyalty = sqliteTable(
+  'shop_loyalty',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    ordersCount: integer('orders_count').notNull().default(0),
+    totalSpent: integer('total_spent').notNull().default(0),
+    rewardVoucherCode: text('reward_voucher_code'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [index('idx_shop_loyalty_pair').on(table.shopId, table.userId)]
 );

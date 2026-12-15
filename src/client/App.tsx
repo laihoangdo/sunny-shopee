@@ -15,6 +15,9 @@ import { CheckoutPage } from './pages/buyer/CheckoutPage';
 import { OrdersPage } from './pages/buyer/OrdersPage';
 import { SellerPortalPage } from './pages/seller/SellerPortalPage';
 import { AdminPortalPage } from './pages/admin/AdminPortalPage';
+import { CommunityPage } from './pages/community/CommunityPage';
+import { B2BWholesalePage } from './pages/b2b/B2BWholesalePage';
+import { DriverPortalPage } from './pages/driver/DriverPortalPage';
 
 export function App() {
   return (
@@ -29,6 +32,7 @@ export function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/product/:id" element={<ProductDetailPage />} />
                 <Route path="/shop/:id" element={<ShopPage />} />
+                <Route path="/community" element={<CommunityPage />} />
 
                 {/* Authenticated Buyer Routes */}
                 <Route
@@ -56,11 +60,31 @@ export function App() {
                   }
                 />
 
-                {/* Vendor / Seller Portal */}
+                {/* B2B Wholesale (Vendor & Admin only) */}
+                <Route
+                  path="/b2b-wholesale"
+                  element={
+                    <ProtectedRoute allowedRoles={['VENDOR', 'ADMIN']}>
+                      <B2BWholesalePage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Local Driver / Shipper Xã Portal */}
+                <Route
+                  path="/driver"
+                  element={
+                    <ProtectedRoute allowedRoles={['DRIVER']}>
+                      <DriverPortalPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Vendor / Staff Seller Portal */}
                 <Route
                   path="/seller/*"
                   element={
-                    <ProtectedRoute allowedRoles={['VENDOR']}>
+                    <ProtectedRoute allowedRoles={['VENDOR', 'STAFF']}>
                       <SellerPortalPage />
                     </ProtectedRoute>
                   }
@@ -79,7 +103,6 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
 
-              {/* Global Floating 2-Way Chat Drawer (User<->Vendor & Vendor<->Admin) */}
               <ChatDrawer />
             </ChatProvider>
           </CartProvider>

@@ -124,6 +124,26 @@ export function LoginPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => quickLogin('nhanvien1@san.vn')}
+                  className="flex items-center justify-between bg-white/95 text-gray-900 hover:bg-orange-50 px-3 py-2 rounded text-xs font-semibold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <User className="w-4 h-4 text-blue-600" /> Nhân Viên Thu Ngân: nhanvien1@san.vn
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-blue-600" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickLogin('shipper1@san.vn')}
+                  className="flex items-center justify-between bg-emerald-300 text-gray-900 hover:bg-emerald-200 px-3 py-2 rounded text-xs font-bold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <User className="w-4 h-4 text-emerald-900" /> Shipper / Xe Ôm Xã: shipper1@san.vn
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-emerald-900" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => quickLogin('admin@san.vn')}
                   className="flex items-center justify-between bg-yellow-300 text-gray-900 hover:bg-yellow-200 px-3 py-2 rounded text-xs font-bold cursor-pointer"
                 >

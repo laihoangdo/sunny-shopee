@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { setCookie, deleteCookie } from 'hono/cookie';
 import { eq } from 'drizzle-orm';
 import type { AppEnv } from '../types';
-import { getDb, shops, subscriptionPlans, users } from '../db';
+import { getDb, shops, shopStaffs, subscriptionPlans, users } from '../db';
 import { hashPassword, verifyPassword } from '../lib/crypto';
 import { AUTH_COOKIE_NAME, signJwt } from '../lib/jwt';
 import { slugify } from '../lib/seo';
@@ -11,7 +11,8 @@ const auth = new Hono<AppEnv>();
 
 function getRedirectPath(role: string): string {
   if (role === 'ADMIN') return '/admin';
-  if (role === 'VENDOR') return '/seller';
+  if (role === 'VENDOR' || role === 'STAFF') return '/seller';
+  if (role === 'DRIVER') return '/driver';
   return '/';
 }
 
@@ -39,6 +40,7 @@ auth.post('/login', async (c) => {
   }
 
   let shopId: number | null = null;
+  let staffPermissions: string[] = [];
   if (userRow.role === 'VENDOR') {
     const [shopRow] = await db
       .select({ id: shops.id })
@@ -46,10 +48,24 @@ auth.post('/login', async (c) => {
       .where(eq(shops.ownerId, userRow.id))
       .limit(1);
     shopId = shopRow?.id ?? null;
+  } else if (userRow.role === 'STAFF') {
+    const [staffRow] = await db
+      .select()
+      .from(shopStaffs)
+      .where(eq(shopStaffs.userId, userRow.id))
+      .limit(1);
+    if (staffRow) {
+      shopId = staffRow.shopId;
+      try {
+        staffPermissions = JSON.parse(staffRow.permissionsJson);
+      } catch {
+        staffPermissions = ['ORDER', 'CHAT'];
+      }
+    }
   }
 
   const token = await signJwt(
-    { sub: userRow.id, email: userRow.email, role: userRow.role },
+    { sub: userRow.id, email: userRow.email, role: userRow.role as any },
     c.env.JWT_SECRET || 'dev-secret-key'
   );
 
@@ -73,7 +89,11 @@ auth.post('/login', async (c) => {
       provinceId: userRow.provinceId,
       districtId: userRow.districtId,
       wardId: userRow.wardId,
+      loyaltyPoints: userRow.loyaltyPoints,
+      checkinStreak: userRow.checkinStreak,
+      lastCheckinAt: userRow.lastCheckinAt,
       shopId,
+      staffPermissions,
     },
     redirectTo: getRedirectPath(userRow.role),
   });
@@ -85,7 +105,7 @@ auth.post('/register', async (c) => {
     password?: string;
     fullName?: string;
     phone?: string;
-    role?: 'USER' | 'VENDOR';
+    role?: 'USER' | 'VENDOR' | 'DRIVER';
     shopName?: string;
     provinceId?: number;
     districtId?: number;
@@ -96,7 +116,8 @@ auth.post('/register', async (c) => {
   const email = body.email?.trim().toLowerCase();
   const password = body.password || '';
   const fullName = body.fullName?.trim();
-  const role = body.role === 'VENDOR' ? 'VENDOR' : 'USER';
+  const role =
+    body.role === 'VENDOR' ? 'VENDOR' : body.role === 'DRIVER' ? 'DRIVER' : 'USER';
 
   if (!email || !password || !fullName) {
     return c.json({ error: 'Vui lòng nhập đầy đủ họ tên, email và mật khẩu' }, 400);
@@ -129,6 +150,7 @@ auth.post('/register', async (c) => {
       districtId,
       wardId,
       addressDetail: body.addressDetail?.trim() || '',
+      driverStatus: role === 'DRIVER' ? 'PENDING' : 'NONE',
       isActive: 1,
       createdAt: now,
     })
@@ -158,6 +180,7 @@ auth.post('/register', async (c) => {
         planId,
         maxProducts: freePlan?.maxProducts ?? 10,
         boostCredits: freePlan?.boostCreditsIncluded ?? 0,
+        broadcastCredits: freePlan?.broadcastCreditsIncluded ?? 0,
         packageTier: freePlan?.tierLevel ?? 0,
         isPinned: 0,
         kycStatus: 'PENDING',
@@ -168,7 +191,7 @@ auth.post('/register', async (c) => {
   }
 
   const token = await signJwt(
-    { sub: createdUser.id, email: createdUser.email, role: createdUser.role },
+    { sub: createdUser.id, email: createdUser.email, role: createdUser.role as any },
     c.env.JWT_SECRET || 'dev-secret-key'
   );
 
@@ -193,6 +216,7 @@ auth.post('/register', async (c) => {
         provinceId: createdUser.provinceId,
         districtId: createdUser.districtId,
         wardId: createdUser.wardId,
+        loyaltyPoints: createdUser.loyaltyPoints,
         shopId,
       },
       redirectTo: getRedirectPath(createdUser.role),

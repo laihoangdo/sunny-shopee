@@ -21,12 +21,22 @@ export function CheckoutPage() {
   const [dId, setDId] = useState(user?.districtId || districtId || 1);
   const [wId, setWId] = useState(user?.wardId || wardId || 1);
   const [addressDetail, setAddressDetail] = useState('Thôn / Xóm / Số nhà chi tiết');
-  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'VIETQR'>('COD');
+  const [deliveryMethod, setDeliveryMethod] = useState<'LOCAL_DRIVER' | 'BUS_STATION' | 'PICKUP'>('LOCAL_DRIVER');
+  const [pickupSlot, setPickupSlot] = useState('17:00 - 18:00 hôm nay');
+  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'VIETQR' | 'CREDIT_BOOK'>('COD');
+  const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false);
+  const [eligibleCreditShops, setEligibleCreditShops] = useState<number[]>([]);
   const [platformVoucherCode, setPlatformVoucherCode] = useState('');
   const [shopVoucherCodes, setShopVoucherCodes] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [placedOrders, setPlacedOrders] = useState<any[] | null>(null);
+
+  React.useEffect(() => {
+    apiFetch<{ eligibleShopIds: number[] }>('/api/orders/credit-eligibility')
+      .then((res) => setEligibleCreditShops(res.eligibleShopIds || []))
+      .catch(() => {});
+  }, []);
 
   const activeGroups = groups
     .map((g) => ({
@@ -37,11 +47,23 @@ export function CheckoutPage() {
 
   const platformVouchers = vouchers.filter((v) => v.scope === 'PLATFORM');
 
-  const estimatedTotal = activeGroups.reduce((total, g) => {
-    const sub = g.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-    const ship = g.shopWardId === wId ? g.shippingFeeWard : g.shippingFeeDistrict;
-    return total + sub + ship;
-  }, 0);
+  const estimatedTotal = Math.max(
+    0,
+    activeGroups.reduce((total, g) => {
+      const sub = g.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+      const ship =
+        deliveryMethod === 'PICKUP'
+          ? 0
+          : g.shopWardId === wId
+            ? g.shippingFeeWard
+            : g.shippingFeeDistrict;
+      return total + sub + ship;
+    }, 0) - (useLoyaltyPoints ? user?.loyaltyPoints || 0 : 0)
+  );
+
+  const canUseCreditBook =
+    activeGroups.length > 0 &&
+    activeGroups.every((g) => eligibleCreditShops.includes(g.shopId));
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +79,10 @@ export function CheckoutPage() {
           districtId: dId,
           wardId: wId,
           addressDetail,
+          deliveryMethod,
+          pickupSlot,
           paymentMethod,
+          useLoyaltyPoints,
           platformVoucherCode,
           shopVoucherCodes,
           note,
@@ -281,6 +306,57 @@ export function CheckoutPage() {
               ))}
             </div>
 
+            {/* V2: 3 Flexible Local Delivery Methods */}
+            <div className="border-t pt-4">
+              <div className="font-bold text-sm mb-2">🚚 Phương Thức Giao Nhận Địa Phương</div>
+              <div className="grid sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeliveryMethod('LOCAL_DRIVER')}
+                  className={`p-3 rounded border text-left text-xs cursor-pointer ${
+                    deliveryMethod === 'LOCAL_DRIVER'
+                      ? 'border-[#ee4d2d] bg-orange-50 text-[#ee4d2d]'
+                      : 'border-gray-200'
+                  }`}
+                >
+                  <div className="font-bold">1. Shipper / Xe ôm Xã</div>
+                  <div className="text-[11px] text-gray-500">Giao nhanh 15–30 phút tận cổng</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeliveryMethod('BUS_STATION')}
+                  className={`p-3 rounded border text-left text-xs cursor-pointer ${
+                    deliveryMethod === 'BUS_STATION'
+                      ? 'border-[#ee4d2d] bg-orange-50 text-[#ee4d2d]'
+                      : 'border-gray-200'
+                  }`}
+                >
+                  <div className="font-bold">2. Gửi Nhà Xe / Xe Buýt</div>
+                  <div className="text-[11px] text-gray-500">Tuyến Huyện - Tỉnh (kèm SĐT phụ xe)</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeliveryMethod('PICKUP')}
+                  className={`p-3 rounded border text-left text-xs cursor-pointer ${
+                    deliveryMethod === 'PICKUP'
+                      ? 'border-[#ee4d2d] bg-orange-50 text-[#ee4d2d]'
+                      : 'border-gray-200'
+                  }`}
+                >
+                  <div className="font-bold">3. Tự Ghé Tiệm Lấy (0đ Ship)</div>
+                  <div className="text-[11px] text-emerald-700 font-semibold">Miễn phí ship 100%</div>
+                </button>
+              </div>
+              {deliveryMethod === 'PICKUP' && (
+                <input
+                  value={pickupSlot}
+                  onChange={(e) => setPickupSlot(e.target.value)}
+                  placeholder="Khung giờ ghé tiệm lấy hàng (VD: 17h - 18h hôm nay)"
+                  className="mt-2 w-full border rounded px-3 py-2 text-xs"
+                />
+              )}
+            </div>
+
             <div className="border-t pt-4">
               <div className="font-bold text-sm mb-2 flex items-center gap-2">
                 <CreditCard className="w-4 h-4 text-[#ee4d2d]" /> Phương Thức Thanh Toán
@@ -308,7 +384,32 @@ export function CheckoutPage() {
                 >
                   Chuyển khoản nhanh VietQR
                 </button>
+                {canUseCreditBook && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('CREDIT_BOOK')}
+                    className={`px-4 py-2.5 rounded border text-xs font-bold cursor-pointer ${
+                      paymentMethod === 'CREDIT_BOOK'
+                        ? 'border-amber-500 bg-amber-50 text-amber-900'
+                        : 'border-gray-200'
+                    }`}
+                  >
+                    📒 Ghi Sổ Nợ Tạp Hóa (Khách Quen)
+                  </button>
+                )}
               </div>
+
+              {(user?.loyaltyPoints || 0) > 0 && (
+                <label className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useLoyaltyPoints}
+                    onChange={(e) => setUseLoyaltyPoints(e.target.checked)}
+                  />
+                  Dùng {(user?.loyaltyPoints || 0).toLocaleString('vi-VN')} Xu điểm danh (Giảm ngay{' '}
+                  {formatVnd(user?.loyaltyPoints || 0)})
+                </label>
+              )}
             </div>
 
             <input

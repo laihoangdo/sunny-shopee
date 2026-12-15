@@ -44,7 +44,7 @@ chat.get('/conversations', async (c) => {
       .leftJoin(users, eq(conversations.userId, users.id))
       .where(and(eq(conversations.type, 'USER_VENDOR'), eq(conversations.userId, user.id)))
       .orderBy(desc(conversations.lastMessageAt));
-  } else if (user.role === 'VENDOR') {
+  } else if (user.role === 'VENDOR' || user.role === 'STAFF') {
     if (!user.shopId) return c.json({ conversations: [] });
     rows = await db
       .select({
@@ -62,7 +62,11 @@ chat.get('/conversations', async (c) => {
       .from(conversations)
       .innerJoin(shops, eq(conversations.shopId, shops.id))
       .leftJoin(users, eq(conversations.userId, users.id))
-      .where(eq(conversations.shopId, user.shopId))
+      .where(
+        user.role === 'STAFF'
+          ? and(eq(conversations.shopId, user.shopId), eq(conversations.type, 'USER_VENDOR'))
+          : eq(conversations.shopId, user.shopId)
+      )
       .orderBy(desc(conversations.lastMessageAt));
   } else {
     // ADMIN sees all VENDOR_ADMIN conversations
@@ -199,7 +203,7 @@ chat.get('/conversations/:id/messages', async (c) => {
   // Access check
   const allowed =
     (user.role === 'USER' && conv.userId === user.id) ||
-    (user.role === 'VENDOR' && conv.shopId === user.shopId) ||
+    ((user.role === 'VENDOR' || user.role === 'STAFF') && conv.shopId === user.shopId) ||
     (user.role === 'ADMIN' && conv.type === 'VENDOR_ADMIN');
 
   if (!allowed) return c.json({ error: 'Không có quyền truy cập hội thoại này' }, 403);
@@ -243,7 +247,15 @@ chat.post('/conversations/:id/messages', async (c) => {
   const user = c.get('user')!;
   const conversationId = Number(c.req.param('id'));
   const body = await c.req.json<{
-    messageType?: 'TEXT' | 'IMAGE' | 'PRODUCT_CARD' | 'ORDER_CARD' | 'PLAN_CARD';
+    messageType?:
+      | 'TEXT'
+      | 'IMAGE'
+      | 'VOICE'
+      | 'PRODUCT_CARD'
+      | 'ORDER_CARD'
+      | 'PLAN_CARD'
+      | 'DRAFT_ORDER'
+      | 'DEBT_QR';
     content?: string;
     attachmentUrl?: string;
     metadata?: Record<string, unknown>;
@@ -260,7 +272,7 @@ chat.post('/conversations/:id/messages', async (c) => {
 
   const allowed =
     (user.role === 'USER' && conv.userId === user.id) ||
-    (user.role === 'VENDOR' && conv.shopId === user.shopId) ||
+    ((user.role === 'VENDOR' || user.role === 'STAFF') && conv.shopId === user.shopId) ||
     (user.role === 'ADMIN' && conv.type === 'VENDOR_ADMIN');
   if (!allowed) return c.json({ error: 'Không có quyền gửi tin nhắn' }, 403);
 
@@ -286,13 +298,15 @@ chat.post('/conversations/:id/messages', async (c) => {
   const preview =
     messageType === 'IMAGE'
       ? '[Hình ảnh]'
-      : messageType === 'PRODUCT_CARD'
-        ? `[Sản phẩm] ${String(body.metadata?.name || content)}`
-        : messageType === 'ORDER_CARD'
-          ? `[Đơn hàng] #${String(body.metadata?.orderCode || '')}`
-          : messageType === 'PLAN_CARD'
-            ? `[Gói dịch vụ] ${String(body.metadata?.name || '')}`
-            : content;
+      : messageType === 'VOICE'
+        ? '[Tin nhắn thoại]'
+        : messageType === 'PRODUCT_CARD'
+          ? `[Sản phẩm] ${String(body.metadata?.name || content)}`
+          : messageType === 'ORDER_CARD'
+            ? `[Đơn hàng] #${String(body.metadata?.orderCode || '')}`
+            : messageType === 'PLAN_CARD'
+              ? `[Gói dịch vụ] ${String(body.metadata?.name || '')}`
+              : content;
 
   await db
     .update(conversations)

@@ -33,6 +33,13 @@ export function ProductDetailPage() {
   const [selectedVariant, setSelectedVariant] = useState<any>(null);
   const [qty, setQty] = useState(1);
   const [adding, setAdding] = useState(false);
+  const [groupBuys, setGroupBuys] = useState<any[]>([]);
+  const [hamletName, setHamletName] = useState('Xóm 3 - Thôn Đản Dị');
+
+  const loadGroupBuys = () =>
+    apiFetch<{ groupBuys: any[] }>(`/api/group-buys?productId=${id}`)
+      .then((res) => setGroupBuys(res.groupBuys || []))
+      .catch(() => {});
 
   useEffect(() => {
     setLoading(true);
@@ -42,6 +49,7 @@ export function ProductDetailPage() {
         if (res.variants?.length > 0) setSelectedVariant(res.variants[0]);
       })
       .finally(() => setLoading(false));
+    loadGroupBuys();
   }, [id]);
 
   if (loading) {
@@ -290,6 +298,80 @@ export function ProductDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* V2: Group Buy (Mua chung theo Xóm / Thôn) */}
+        {product.groupBuyMinQty > 0 && product.groupBuyPrice && (
+          <div className="bg-white rounded-sm shadow-xs p-4 sm:p-5 border-l-4 border-[#ee4d2d] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm text-[#ee4d2d]">
+                  🤝 MUA CHUNG THEO XÓM — GIÁ SỈ CHỈ {formatVnd(product.groupBuyPrice)} (Tối thiểu {product.groupBuyMinQty} suất)
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Rủ hàng xóm cùng gom đơn trong 24h để được giá sỉ & miễn phí giao chung 1 điểm!
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  value={hamletName}
+                  onChange={(e) => setHamletName(e.target.value)}
+                  placeholder="Tên Xóm / Thôn"
+                  className="border rounded px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  onClick={async () => {
+                    if (!user) return navigate('/login');
+                    await apiFetch('/api/group-buys', {
+                      method: 'POST',
+                      body: JSON.stringify({ productId: product.id, hamletName, quantity: qty }),
+                    });
+                    alert('Đã mở nhóm Mua chung 24h! Chia sẻ link trang này cho hàng xóm cùng tham gia nhé.');
+                    loadGroupBuys();
+                  }}
+                  className="bg-[#ee4d2d] text-white px-3.5 py-1.5 rounded text-xs font-bold cursor-pointer"
+                >
+                  + Mở Nhóm Mua Chung
+                </button>
+              </div>
+            </div>
+
+            {groupBuys.length > 0 && (
+              <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
+                {groupBuys.map((gb) => (
+                  <div key={gb.id} className="border rounded p-3 flex items-center justify-between bg-orange-50/50">
+                    <div className="text-xs">
+                      <div className="font-bold text-gray-900">
+                        Nhóm {gb.hamletName} ({gb.creatorName})
+                      </div>
+                      <div className="text-gray-600">
+                        Đã gom <strong>{gb.currentQty}/{gb.targetQty}</strong> suất • Giá{' '}
+                        <strong className="text-[#ee4d2d]">{formatVnd(gb.groupPrice)}</strong>
+                      </div>
+                    </div>
+                    <button
+                      onClick={async () => {
+                        if (!user) return navigate('/login');
+                        const res = await apiFetch<any>(`/api/group-buys/${gb.id}/join`, {
+                          method: 'POST',
+                          body: JSON.stringify({ quantity: 1 }),
+                        });
+                        alert(
+                          res.completed
+                            ? '🎉 Nhóm đã đủ người! Hệ thống đã tự động chốt đơn giá sỉ cho cả nhóm.'
+                            : 'Đã tham gia nhóm mua chung thành công!'
+                        );
+                        loadGroupBuys();
+                      }}
+                      className="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded text-xs font-bold cursor-pointer"
+                    >
+                      Góp 1 suất
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Shop Card */}
         <div className="bg-white rounded-sm shadow-xs p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">

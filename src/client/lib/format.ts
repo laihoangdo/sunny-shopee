@@ -24,6 +24,7 @@ export const ORDER_STATUS_META: Record<
 > = {
   PENDING: { label: 'Chờ xác nhận', color: 'bg-amber-100 text-amber-800' },
   PREPARING: { label: 'Đang chuẩn bị hàng', color: 'bg-blue-100 text-blue-800' },
+  WAITING_DRIVER: { label: 'Đang gọi Shipper Xã', color: 'bg-purple-100 text-purple-800' },
   SHIPPING: { label: 'Đang giao hàng', color: 'bg-indigo-100 text-indigo-800' },
   COMPLETED: { label: 'Hoàn thành', color: 'bg-emerald-100 text-emerald-800' },
   CANCELLED: { label: 'Đã hủy', color: 'bg-gray-200 text-gray-700' },

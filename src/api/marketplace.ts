@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
-import { and, asc, desc, eq, gte, isNull, like, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNull, like, lte, or, sql } from 'drizzle-orm';
 import type { AppEnv } from '../types';
 import {
   banners,
   categories,
   districts,
   getDb,
+  keywordBids,
   products,
   productVariants,
   provinces,
@@ -15,6 +16,7 @@ import {
   vouchers,
   wards,
 } from '../db';
+import { getHomeCache, setHomeCache } from '../lib/cache';
 
 const marketplace = new Hono<AppEnv>();
 
@@ -31,6 +33,14 @@ marketplace.get('/home', async (c) => {
   const provinceId = Number(c.req.query('provinceId') || 0);
   const districtId = Number(c.req.query('districtId') || 0);
   const wardId = Number(c.req.query('wardId') || 0);
+
+  // V2: Cloudflare KV Cache (TTL 90s per ward)
+  const cached = await getHomeCache(c.env.CACHE_KV, provinceId, districtId, wardId);
+  if (cached) {
+    c.header('X-Cache', 'HIT');
+    return c.json(cached);
+  }
+
   const now = Date.now();
   const db = getDb(c.env.DB);
 
@@ -142,13 +152,16 @@ marketplace.get('/home', async (c) => {
       p.isPinned === 1 || (p.boostLevel > 0 && (!p.boostExpiresAt || p.boostExpiresAt > now)),
   });
 
-  return c.json({
+  const payload = {
     banners: activeBanners,
     categories: activeCategories,
     flashSales: flashSaleRows.map(mapProduct),
     products: recommendedRows.map(mapProduct),
     platformVouchers,
-  });
+  };
+  await setHomeCache(c.env.CACHE_KV, provinceId, districtId, wardId, payload);
+  c.header('X-Cache', 'MISS');
+  return c.json(payload);
 });
 
 marketplace.get('/products', async (c) => {
@@ -247,13 +260,43 @@ marketplace.get('/products', async (c) => {
     .innerJoin(shops, eq(products.shopId, shops.id))
     .where(and(...filters));
 
-  return c.json({
-    products: rows.map((p) => ({
+  // V2: Local Keyword Ads Auction — boost winning shop for searched keyword in ward to Top 1-2
+  let winningShopIds = new Set<number>();
+  if (q && wardId) {
+    const activeBids = await db
+      .select()
+      .from(keywordBids)
+      .where(and(eq(keywordBids.wardId, wardId), gt(keywordBids.expiresAt, now)))
+      .orderBy(desc(keywordBids.bidAmount));
+    const qLower = q.toLowerCase();
+    for (const b of activeBids) {
+      if (qLower.includes(b.keyword.toLowerCase()) || b.keyword.toLowerCase().includes(qLower)) {
+        winningShopIds.add(b.shopId);
+        if (winningShopIds.size >= 2) break;
+      }
+    }
+  }
+
+  const mappedProducts = rows.map((p) => {
+    const isKeywordSponsored = winningShopIds.has(p.shopId);
+    return {
       ...p,
       images: parseImages(p.imagesJson),
+      isKeywordSponsored,
       isSponsored:
-        p.isPinned === 1 || (p.boostLevel > 0 && (!p.boostExpiresAt || p.boostExpiresAt > now)),
-    })),
+        isKeywordSponsored ||
+        p.isPinned === 1 ||
+        (p.boostLevel > 0 && (!p.boostExpiresAt || p.boostExpiresAt > now)),
+    };
+  });
+
+  // Pin keyword-sponsored items to top 1-2
+  if (winningShopIds.size > 0) {
+    mappedProducts.sort((a, b) => Number(b.isKeywordSponsored) - Number(a.isKeywordSponsored));
+  }
+
+  return c.json({
+    products: mappedProducts,
     pagination: {
       page,
       limit,
