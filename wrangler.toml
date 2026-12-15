@@ -1,0 +1,27 @@
+name = "cho-xa-hyperlocal-marketplace"
+main = "src/index.ts"
+compatibility_date = "2025-01-15"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist/client"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shopee_hyperlocal_db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "shopee-hyperlocal-media"
+
+[vars]
+APP_NAME = "Chợ Xã - Shopee Địa Phương"
+JWT_SECRET = "change-me-in-production-via-wrangler-secret-put-JWT_SECRET"
+ADMIN_BANK_ID = "MB"
+ADMIN_BANK_ACCOUNT = "0988886666"
+ADMIN_BANK_NAME = "CONG TY TNHH CHO XA VIET NAM"
