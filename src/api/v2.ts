@@ -973,6 +973,8 @@ v2.get('/driver/jobs', requireRole('DRIVER'), async (c) => {
         shopName: shops.name,
         shopAddress: shops.addressDetail,
         shopPhone: shops.phone,
+        shopLat: shops.latitude,
+        shopLng: shops.longitude,
         wardName: wards.name,
       })
       .from(orders)
@@ -991,6 +993,8 @@ v2.get('/driver/jobs', requireRole('DRIVER'), async (c) => {
         shopName: shops.name,
         shopAddress: shops.addressDetail,
         shopPhone: shops.phone,
+        shopLat: shops.latitude,
+        shopLng: shops.longitude,
         wardName: wards.name,
       })
       .from(orders)
@@ -1005,6 +1009,8 @@ v2.get('/driver/jobs', requireRole('DRIVER'), async (c) => {
     shopName: r.shopName,
     shopAddress: r.shopAddress,
     shopPhone: r.shopPhone,
+    shopLat: r.shopLat,
+    shopLng: r.shopLng,
     wardName: r.wardName,
   });
 

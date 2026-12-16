@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { ShopeeHeader } from '../../components/ShopeeHeader';
 import { apiFetch, uploadImageToR2 } from '../../lib/api';
-import { formatTime, formatVnd, ORDER_STATUS_META } from '../../lib/format';
+import { formatTime, formatVnd, googleMapsDirUrl, ORDER_STATUS_META } from '../../lib/format';
 import { useCart } from '../../context/CartContext';
 import { useChat } from '../../context/ChatContext';
 
@@ -220,6 +220,16 @@ export function OrdersPage() {
                   </div>
 
                   <div className="flex flex-wrap justify-end gap-2 pt-2">
+                    {order.shopLat && order.shopLng && (
+                      <a
+                        href={googleMapsDirUrl(order.shopLat, order.shopLng)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="border border-blue-200 bg-blue-50 text-blue-700 px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1"
+                      >
+                        🗺️ Chỉ đường tới tiệm
+                      </a>
+                    )}
                     <button
                       onClick={() =>
                         openChatWithShop(order.shopId, {

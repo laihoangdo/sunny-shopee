@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { MapPin, Star, Award } from 'lucide-react';
-import { calcDiscountPercent, formatVnd } from '../lib/format';
+import { calcDiscountPercent, formatDistance, formatVnd } from '../lib/format';
 
 export interface ProductCardItem {
   id: number;
@@ -19,6 +19,7 @@ export interface ProductCardItem {
   shopBadge?: string | null;
   wardName?: string;
   districtName?: string;
+  distanceKm?: number;
 }
 
 export function ProductCard({ product }: { product: ProductCardItem }) {
@@ -72,9 +73,15 @@ export function ProductCard({ product }: { product: ProductCardItem }) {
             <span className="text-[11px] text-gray-500">Đã bán {product.salesCount}</span>
           </div>
 
-          <div className="mt-1.5 pt-1.5 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
-            <span className="flex items-center gap-0.5 truncate">
-              <MapPin className="w-3 h-3 text-[#ee4d2d] shrink-0" />
+          <div className="mt-1.5 pt-1.5 border-t border-gray-100 flex items-center justify-between gap-1 text-[11px] text-gray-500">
+            <span className="flex items-center gap-1 truncate">
+              {product.distanceKm !== undefined ? (
+                <span className="bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded text-[10px] shrink-0">
+                  📍 {formatDistance(product.distanceKm)}
+                </span>
+              ) : (
+                <MapPin className="w-3 h-3 text-[#ee4d2d] shrink-0" />
+              )}
               <span className="truncate">{product.wardName || product.districtName || 'Gần bạn'}</span>
             </span>
             <span className="flex items-center gap-0.5 shrink-0 text-amber-500 font-medium">

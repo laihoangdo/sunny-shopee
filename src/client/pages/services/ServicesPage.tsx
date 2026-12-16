@@ -14,7 +14,7 @@ import { ShopeeHeader } from '../../components/ShopeeHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useLocationArea } from '../../context/LocationContext';
 import { apiFetch } from '../../lib/api';
-import { formatVnd } from '../../lib/format';
+import { formatDistance, formatVnd, googleMapsDirUrl } from '../../lib/format';
 
 const SERVICE_CATEGORIES = [
   { id: 'ALL', label: 'Tất cả thợ' },
@@ -29,7 +29,7 @@ const SERVICE_CATEGORIES = [
 
 export function ServicesPage() {
   const { user } = useAuth();
-  const { provinceId, districtId, wardId, locationLabel } = useLocationArea();
+  const { provinceId, districtId, wardId, locationLabel, userLat, userLng, radiusKm } = useLocationArea();
 
   const [category, setCategory] = useState('ALL');
   const [services, setServices] = useState<any[]>([]);
@@ -48,12 +48,15 @@ export function ServicesPage() {
   } | null>(null);
 
   const loadServices = useCallback(async () => {
-    const params = new URLSearchParams({ category });
-    if (wardId) params.set('wardId', String(wardId));
-    else if (districtId) params.set('districtId', String(districtId));
-    const res = await apiFetch<{ services: any[] }>(`/api/services?${params.toString()}`);
+    const params = new URLSearchParams({
+      category,
+      lat: String(userLat),
+      lng: String(userLng),
+      radius_km: String(Math.max(15, radiusKm)),
+    });
+    const res = await apiFetch<{ services: any[] }>(`/api/services/nearby?${params.toString()}`);
     setServices(res.services || []);
-  }, [category, wardId, districtId]);
+  }, [category, userLat, userLng, radiusKm]);
 
   useEffect(() => {
     loadServices().catch(() => {});
@@ -165,11 +168,16 @@ export function ServicesPage() {
                     </div>
                     <h2 className="font-bold text-sm text-gray-900 line-clamp-2">{sv.title}</h2>
                     <p className="text-xs text-gray-600 line-clamp-2 mt-1">{sv.description}</p>
-                    <div className="mt-1.5 flex items-center justify-between text-xs">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-xs">
                       <span className="font-black text-[#ee4d2d]">
                         Giá từ {formatVnd(sv.priceFrom)}
                       </span>
-                      <span className="text-[11px] text-gray-500">
+                      <span className="text-[11px] text-gray-500 flex items-center gap-1.5">
+                        {sv.distanceKm !== undefined && (
+                          <span className="bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded">
+                            📍 {formatDistance(sv.distanceKm)}
+                          </span>
+                        )}
                         {sv.wardName} • {sv.callCount} lượt gọi
                       </span>
                     </div>
@@ -180,14 +188,24 @@ export function ServicesPage() {
                   {sv.phoneUnlocked ? (
                     <button
                       onClick={() => handleCall(sv)}
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-4 rounded text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="flex-1 min-h-[42px] bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-4 rounded text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <Phone className="w-4 h-4" /> Gọi Ngay 1 Chạm: {sv.phone}
+                      <Phone className="w-4 h-4" /> Gọi Ngay: {sv.phone}
                     </button>
                   ) : (
-                    <div className="flex-1 bg-gray-100 text-gray-600 py-2 px-3 rounded text-xs flex items-center justify-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5" /> SĐT: {sv.phone} (Tin thường ẩn SĐT)
+                    <div className="flex-1 min-h-[42px] bg-gray-100 text-gray-600 py-2 px-3 rounded text-xs flex items-center justify-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5" /> SĐT: {sv.phone}
                     </div>
+                  )}
+                  {sv.latitude && sv.longitude && (
+                    <a
+                      href={googleMapsDirUrl(sv.latitude, sv.longitude)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-h-[42px] border border-blue-200 bg-blue-50 text-blue-700 px-3 py-2 rounded text-xs font-bold flex items-center gap-1"
+                    >
+                      🗺️ Chỉ đường
+                    </a>
                   )}
 
                   {isMine && sv.isVerifiedPro === 0 && (

@@ -47,6 +47,9 @@ export function ShopeeHeader({
     wardId,
     setLocation,
     locationLabel,
+    gpsSource,
+    gpsLoading,
+    requestGpsLocation,
   } = useLocationArea();
   const { totalItems } = useCart();
   const { openChat } = useChat();
@@ -112,8 +115,22 @@ export function ShopeeHeader({
               className="flex items-center gap-1 bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-full transition cursor-pointer"
             >
               <MapPin className="w-3.5 h-3.5 text-yellow-200" />
-              <span className="font-medium truncate max-w-[260px]">Khu vực: {locationLabel}</span>
+              <span className="font-medium truncate max-w-[220px]">Khu vực: {locationLabel}</span>
               <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={async () => {
+                const ok = await requestGpsLocation();
+                if (!ok) alert('Không lấy được GPS trình duyệt — đang dùng tọa độ tâm Xã của bạn.');
+                else navigate('/?near=1');
+              }}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-bold transition cursor-pointer ${
+                gpsSource === 'GPS'
+                  ? 'bg-emerald-400 text-gray-900'
+                  : 'bg-white/20 hover:bg-white/30 text-yellow-100'
+              }`}
+            >
+              📍 {gpsLoading ? 'Đang định vị...' : gpsSource === 'GPS' ? 'GPS Quanh đây ✓' : 'Quanh đây'}
             </button>
             <Link to="/services" className="inline-flex items-center gap-1 hover:underline font-bold text-yellow-200">
               <Wrench className="w-3.5 h-3.5" /> Gọi Thợ Xã

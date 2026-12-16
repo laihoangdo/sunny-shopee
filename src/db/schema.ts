@@ -29,6 +29,8 @@ export const wards = sqliteTable(
       .references(() => districts.id, { onDelete: 'cascade' }),
     code: text('code').notNull().unique(),
     name: text('name').notNull(),
+    latitude: real('latitude').default(21.1408),
+    longitude: real('longitude').default(105.8475),
   },
   (table) => [index('idx_wards_district_id').on(table.districtId)]
 );
@@ -134,12 +136,16 @@ export const shops = sqliteTable(
     qrScansCount: integer('qr_scans_count').notNull().default(0),
     qrOrdersCount: integer('qr_orders_count').notNull().default(0),
     legalAcceptedAt: integer('legal_accepted_at'),
+    latitude: real('latitude').default(21.1408),
+    longitude: real('longitude').default(105.8475),
+    fullAddress: text('full_address').default(''),
     createdAt: integer('created_at').notNull(),
   },
   (table) => [
     index('idx_shops_ward_id').on(table.wardId),
     index('idx_shops_district_id').on(table.districtId),
     index('idx_shops_kyc_status').on(table.kycStatus),
+    index('idx_shops_lat_lng').on(table.latitude, table.longitude),
   ]
 );
 
@@ -260,6 +266,8 @@ export const products = sqliteTable(
     boostExpiresAt: integer('boost_expires_at'),
     packageTier: integer('package_tier').notNull().default(0),
     seoScore: integer('seo_score').notNull().default(0),
+    syncSource: text('sync_source'),
+    syncExternalUrl: text('sync_external_url'),
     isActive: integer('is_active').notNull().default(1),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
@@ -898,6 +906,9 @@ export const localServices = sqliteTable(
     planExpiresAt: integer('plan_expires_at'),
     rating: real('rating').notNull().default(5.0),
     callCount: integer('call_count').notNull().default(0),
+    latitude: real('latitude').default(21.1408),
+    longitude: real('longitude').default(105.8475),
+    fullAddress: text('full_address').default(''),
     status: text('status', { enum: ['ACTIVE', 'HIDDEN'] })
       .notNull()
       .default('ACTIVE'),
@@ -907,5 +918,48 @@ export const localServices = sqliteTable(
     index('idx_local_services_ward').on(table.wardId),
     index('idx_local_services_district').on(table.districtId),
     index('idx_local_services_pro').on(table.isVerifiedPro),
+    index('idx_local_services_lat_lng').on(table.latitude, table.longitude),
+  ]
+);
+
+// ==================== V4 NEW TABLES ====================
+
+// 28. MARKET PLATFORMS (MULTI-MARKET SYNC CONFIG & ADMIN TOGGLE)
+export const marketPlatforms = sqliteTable('market_platforms', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  code: text('code', { enum: ['SHOPEE', 'TIKTOK', 'LAZADA', 'ZALO_SHOP'] })
+    .notNull()
+    .unique(),
+  name: text('name').notNull(),
+  iconUrl: text('icon_url').default(''),
+  isEnabled: integer('is_enabled').notNull().default(1),
+  requiresProPlan: integer('requires_pro_plan').notNull().default(0),
+  syncMode: text('sync_mode', { enum: ['LINK_PARSER', 'CSV_IMPORT', 'OFFICIAL_API'] })
+    .notNull()
+    .default('LINK_PARSER'),
+  apiConfigJson: text('api_config_json').default('{}'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+// 29. MARKET SYNC LOGS
+export const marketSyncLogs = sqliteTable(
+  'market_sync_logs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    platformCode: text('platform_code').notNull(),
+    sourceUrl: text('source_url').default(''),
+    importedCount: integer('imported_count').notNull().default(0),
+    status: text('status', { enum: ['SUCCESS', 'FAILED'] })
+      .notNull()
+      .default('SUCCESS'),
+    errorMessage: text('error_message'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_sync_logs_shop').on(table.shopId),
+    index('idx_sync_logs_platform').on(table.platformCode),
   ]
 );

@@ -39,9 +39,22 @@ const ICON_MAP: Record<string, React.ReactNode> = {
 
 export function HomePage() {
   const { user, refreshUser } = useAuth();
-  const { provinceId, districtId, wardId, locationLabel } = useLocationArea();
+  const {
+    provinceId,
+    districtId,
+    wardId,
+    locationLabel,
+    userLat,
+    userLng,
+    gpsSource,
+    gpsLoading,
+    radiusKm,
+    setRadiusKm,
+    requestGpsLocation,
+  } = useLocationArea();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQ = searchParams.get('q') || '';
+  const initialNear = searchParams.get('near') === '1';
 
   const [banners, setBanners] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -55,7 +68,8 @@ export function HomePage() {
   const [bannerIdx, setBannerIdx] = useState(0);
   const [q, setQ] = useState(initialQ);
   const [categoryId, setCategoryId] = useState<number>(0);
-  const [sort, setSort] = useState('seo');
+  const [sort, setSort] = useState(initialNear ? 'nearest' : 'seo');
+  const [freeshipOnly, setFreeshipOnly] = useState(false);
   const [strictWard, setStrictWard] = useState(false);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -105,29 +119,44 @@ export function HomePage() {
     return () => clearInterval(t);
   }, [banners.length]);
 
-  // Load SEO-ranked products feed
+  // Load products (uses GPS Near Me Bounding Box + Haversine when sort === 'nearest' or radiusKm <= 10 with GPS)
   const loadProducts = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: '20',
-        sort,
-      });
-      if (q) params.set('q', q);
-      if (categoryId) params.set('categoryId', String(categoryId));
-      if (provinceId) params.set('provinceId', String(provinceId));
-      if (districtId) params.set('districtId', String(districtId));
-      if (wardId) params.set('wardId', String(wardId));
-      if (strictWard) params.set('strictWard', '1');
+      if (sort === 'nearest' || freeshipOnly) {
+        const params = new URLSearchParams({
+          lat: String(userLat),
+          lng: String(userLng),
+          radius_km: String(radiusKm),
+          sort: sort === 'nearest' ? 'nearest' : sort,
+        });
+        if (q) params.set('q', q);
+        if (categoryId) params.set('categoryId', String(categoryId));
+        if (freeshipOnly) params.set('freeship', '1');
+        const data = await apiFetch<any>(`/api/products/nearby?${params.toString()}`);
+        setProducts(data.products || []);
+        setPagination({ page: 1, totalPages: 1, total: data.total || 0 });
+      } else {
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: '20',
+          sort,
+        });
+        if (q) params.set('q', q);
+        if (categoryId) params.set('categoryId', String(categoryId));
+        if (provinceId) params.set('provinceId', String(provinceId));
+        if (districtId) params.set('districtId', String(districtId));
+        if (wardId) params.set('wardId', String(wardId));
+        if (strictWard) params.set('strictWard', '1');
 
-      const data = await apiFetch<any>(`/api/marketplace/products?${params.toString()}`);
-      setProducts(data.products || []);
-      setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
+        const data = await apiFetch<any>(`/api/marketplace/products?${params.toString()}`);
+        setProducts(data.products || []);
+        setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
+      }
     } finally {
       setLoading(false);
     }
-  }, [page, sort, q, categoryId, provinceId, districtId, wardId, strictWard]);
+  }, [page, sort, q, categoryId, provinceId, districtId, wardId, strictWard, userLat, userLng, radiusKm, freeshipOnly]);
 
   useEffect(() => {
     loadProducts();
@@ -147,6 +176,69 @@ export function HomePage() {
       <ShopeeHeader searchQuery={q} onSearch={handleSearch} />
 
       <main className="max-w-7xl w-full mx-auto px-2.5 sm:px-3 py-3 sm:py-4 space-y-4 sm:space-y-5 flex-1">
+        {/* V4 Quick GPS "Quanh đây" Filter Bar */}
+        <section className="flex items-center gap-2 overflow-x-auto scrollbar-none py-0.5">
+          <button
+            type="button"
+            onClick={async () => {
+              await requestGpsLocation();
+              setSort('nearest');
+              setPage(1);
+            }}
+            className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border flex items-center gap-1 cursor-pointer shrink-0 ${
+              sort === 'nearest'
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                : 'bg-white text-gray-700 border-gray-200'
+            }`}
+          >
+            📍 {gpsLoading ? 'Đang định vị...' : 'Gần nhất'}
+          </button>
+          <select
+            value={radiusKm}
+            onChange={(e) => {
+              setRadiusKm(Number(e.target.value));
+              setSort('nearest');
+            }}
+            className="min-h-[38px] bg-white border border-gray-200 rounded-full px-3 py-1.5 text-xs font-semibold text-gray-700 shrink-0"
+          >
+            <option value={1}>Bán kính: 1 km</option>
+            <option value={3}>Bán kính: 3 km</option>
+            <option value={5}>Bán kính: 5 km</option>
+            <option value={10}>Bán kính: 10 km</option>
+            <option value={30}>Toàn Huyện / Tỉnh</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setFreeshipOnly((f) => !f)}
+            className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border cursor-pointer shrink-0 ${
+              freeshipOnly
+                ? 'bg-[#ee4d2d] text-white border-[#ee4d2d]'
+                : 'bg-white text-gray-700 border-gray-200'
+            }`}
+          >
+            🚚 Freeship nội xã
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSort('sales');
+              setFreeshipOnly(false);
+            }}
+            className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border cursor-pointer shrink-0 ${
+              sort === 'sales'
+                ? 'bg-[#ee4d2d] text-white border-[#ee4d2d]'
+                : 'bg-white text-gray-700 border-gray-200'
+            }`}
+          >
+            🔥 Bán chạy
+          </button>
+          {gpsSource === 'GPS' && (
+            <span className="text-[11px] text-emerald-700 font-semibold whitespace-nowrap shrink-0">
+              GPS thực tế ✓
+            </span>
+          )}
+        </section>
+
         {/* Banner Slider */}
         {activeBanner && (
           <section className="relative rounded-md overflow-hidden shadow-sm bg-gray-900 h-44 sm:h-64 md:h-72">

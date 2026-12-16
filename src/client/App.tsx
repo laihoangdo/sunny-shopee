@@ -20,6 +20,7 @@ import { B2BWholesalePage } from './pages/b2b/B2BWholesalePage';
 import { DriverPortalPage } from './pages/driver/DriverPortalPage';
 import { PartnerPortalPage } from './pages/partner/PartnerPortalPage';
 import { QrPosterPage } from './pages/seller/QrPosterPage';
+import { MultiMarketSyncPage } from './pages/seller/MultiMarketSyncPage';
 import { ServicesPage } from './pages/services/ServicesPage';
 
 export function App() {
@@ -90,6 +91,16 @@ export function App() {
                   element={
                     <ProtectedRoute allowedRoles={['SUB_ADMIN']}>
                       <PartnerPortalPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Seller Multi-Market Sync (Shopee / TikTok / Lazada) */}
+                <Route
+                  path="/seller/multi-market"
+                  element={
+                    <ProtectedRoute allowedRoles={['VENDOR']}>
+                      <MultiMarketSyncPage />
                     </ProtectedRoute>
                   }
                 />

@@ -281,6 +281,12 @@ export function SellerPortalPage() {
           !isStaff ? (
             <>
               <Link
+                to="/seller/multi-market"
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition"
+              >
+                <Upload className="w-4 h-4" /> Đồng Bộ Shopee / TikTok →
+              </Link>
+              <Link
                 to="/seller/qr-poster"
                 className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold text-[#ee4d2d] bg-orange-50 hover:bg-orange-100 transition"
               >
@@ -492,6 +498,11 @@ export function SellerPortalPage() {
                           )}
                           {p.boostLevel > 0 && (
                             <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 rounded font-bold">Đang Đẩy Top</span>
+                          )}
+                          {p.syncSource && (
+                            <span className="bg-indigo-100 text-indigo-700 text-[10px] px-1.5 rounded font-bold">
+                              Đồng bộ từ {p.syncSource}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -1038,9 +1049,60 @@ export function SellerPortalPage() {
                 />
               </div>
             </div>
+            {/* V4: Pin Store GPS Coordinates */}
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-emerald-900">
+                  📍 Tọa Độ GPS Cửa Hàng (Hiển thị trong mục "Quanh đây")
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!navigator.geolocation) return alert('Trình duyệt không hỗ trợ GPS');
+                    navigator.geolocation.getCurrentPosition(
+                      (pos) => {
+                        setShopForm({
+                          ...shopForm,
+                          latitude: Number(pos.coords.latitude.toFixed(6)),
+                          longitude: Number(pos.coords.longitude.toFixed(6)),
+                        });
+                        alert('Đã lấy tọa độ GPS hiện tại của cửa hàng! Bấm "Lưu Thay Đổi" để cập nhật.');
+                      },
+                      () => alert('Vui lòng cấp quyền định vị GPS trên trình duyệt.')
+                    );
+                  }}
+                  className="min-h-[38px] bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                >
+                  📍 Lấy tọa độ GPS hiện tại
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] text-gray-600">Vĩ độ (Latitude)</label>
+                  <input
+                    type="number"
+                    step="0.000001"
+                    value={shopForm.latitude ?? ''}
+                    onChange={(e) => setShopForm({ ...shopForm, latitude: Number(e.target.value) })}
+                    className="w-full border rounded px-2.5 py-1.5 text-xs bg-white mt-0.5"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-gray-600">Kinh độ (Longitude)</label>
+                  <input
+                    type="number"
+                    step="0.000001"
+                    value={shopForm.longitude ?? ''}
+                    onChange={(e) => setShopForm({ ...shopForm, longitude: Number(e.target.value) })}
+                    className="w-full border rounded px-2.5 py-1.5 text-xs bg-white mt-0.5"
+                  />
+                </div>
+              </div>
+            </div>
+
             <button
               type="submit"
-              className="bg-[#ee4d2d] text-white font-bold px-6 py-2.5 rounded text-sm cursor-pointer"
+              className="min-h-[44px] bg-[#ee4d2d] text-white font-bold px-6 py-2.5 rounded text-sm cursor-pointer"
             >
               Lưu Thay Đổi
             </button>

@@ -26,12 +26,14 @@ import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
 import { AdminCommunityPanel, AdminDriversPanel, AdminWebhookCard } from './AdminV2Panels';
 import { AdminPartnersPanel } from './AdminPartnersPanel';
+import { AdminIntegrationsPanel } from './AdminIntegrationsPanel';
 import { ResponsiveShell } from '../../components/ResponsiveShell';
 import { ResponsiveDataList } from '../../components/ResponsiveDataList';
 
 type AdminTab =
   | 'dashboard'
   | 'monetization'
+  | 'integrations'
   | 'partners'
   | 'shops'
   | 'drivers'
@@ -153,6 +155,7 @@ export function AdminPortalPage() {
   const adminNavItems = [
     { id: 'dashboard', label: 'Doanh thu Sàn & GMV', icon: LayoutDashboard },
     { id: 'monetization', label: 'Gói Cước & Duyệt VietQR', icon: Crown },
+    { id: 'integrations', label: 'Kết nối Shopee / TikTok', icon: Layers },
     { id: 'partners', label: 'Trưởng Trạm Vùng (40%)', icon: MapPin },
     { id: 'shops', label: 'Quản lý Đại lý (KYC)', icon: Store },
     { id: 'drivers', label: 'Shipper / Xe ôm Xã', icon: Bike },
@@ -271,6 +274,9 @@ export function AdminPortalPage() {
             />
           </div>
         )}
+
+        {/* TAB V4: MULTI-MARKET INTEGRATIONS */}
+        {tab === 'integrations' && <AdminIntegrationsPanel />}
 
         {/* TAB V3: REGIONAL PARTNERS (SUB_ADMIN) */}
         {tab === 'partners' && <AdminPartnersPanel />}

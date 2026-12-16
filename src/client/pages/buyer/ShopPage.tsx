@@ -4,6 +4,7 @@ import { Award, MapPin, MessageCircle, Phone, Tag } from 'lucide-react';
 import { ShopeeHeader } from '../../components/ShopeeHeader';
 import { ProductCard } from '../../components/ProductCard';
 import { apiFetch } from '../../lib/api';
+import { googleMapsDirUrl } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
 
@@ -67,19 +68,29 @@ export function ShopPage() {
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => {
                 if (!user) return navigate('/login');
                 openChatWithShop(shop.id);
               }}
-              className="bg-[#ee4d2d] text-white px-4 py-2 rounded text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[42px] bg-[#ee4d2d] text-white px-4 py-2 rounded text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <MessageCircle className="w-4 h-4" /> Chat Với Đại Lý
             </button>
+            {shop.latitude && shop.longitude && (
+              <a
+                href={googleMapsDirUrl(shop.latitude, shop.longitude)}
+                target="_blank"
+                rel="noreferrer"
+                className="min-h-[42px] border border-blue-200 bg-blue-50 text-blue-700 px-4 py-2 rounded text-xs font-bold flex items-center gap-1.5"
+              >
+                🗺️ Chỉ đường Google Maps
+              </a>
+            )}
             <a
               href={`tel:${shop.phone}`}
-              className="border border-gray-300 px-4 py-2 rounded text-xs font-semibold flex items-center gap-1.5"
+              className="min-h-[42px] border border-gray-300 px-4 py-2 rounded text-xs font-semibold flex items-center gap-1.5"
             >
               <Phone className="w-4 h-4" /> {shop.phone}
             </a>

@@ -15,6 +15,7 @@ import upload from './api/upload';
 import webhooks from './api/webhooks';
 import v2 from './api/v2';
 import v3 from './api/v3';
+import v4 from './api/v4';
 import { carts, getDb, groupBuys, products, shops, subscriptionPlans } from './db';
 import { calculateBaseSeoScore } from './lib/seo';
 
@@ -50,6 +51,7 @@ app.route('/api/chat', chat);
 app.route('/api/webhooks', webhooks);
 app.route('/api', v2);
 app.route('/api', v3);
+app.route('/api', v4);
 app.route('/api', upload);
 
 app.onError((err, c) => {

@@ -18,6 +18,17 @@ export function calcDiscountPercent(price: number, originalPrice?: number | null
   return Math.round(((originalPrice - price) / originalPrice) * 100);
 }
 
+export function formatDistance(km: number | null | undefined): string {
+  if (km === null || km === undefined || Number.isNaN(km)) return '';
+  if (km < 1) return `${Math.max(50, Math.round(km * 1000))}m`;
+  return `${km.toFixed(1)} km`;
+}
+
+export function googleMapsDirUrl(lat?: number | null, lng?: number | null): string {
+  if (!lat || !lng) return 'https://www.google.com/maps';
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
+
 export const ORDER_STATUS_META: Record<
   string,
   { label: string; color: string }

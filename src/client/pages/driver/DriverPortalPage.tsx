@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { Bike, MapPin, Phone, CheckCircle2, LogOut, RefreshCw, Wallet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
-import { formatVnd } from '../../lib/format';
+import { formatVnd, googleMapsDirUrl } from '../../lib/format';
 
 export function DriverPortalPage() {
   const { user, logout } = useAuth();
@@ -122,12 +122,24 @@ export function DriverPortalPage() {
                     </span>
                   </div>
                 </div>
-                <button
-                  onClick={() => acceptJob(job.id)}
-                  className="w-full bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold py-2 rounded text-xs cursor-pointer"
-                >
-                  NHẬN ĐƠN NGAY
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  {job.shopLat && job.shopLng && (
+                    <a
+                      href={googleMapsDirUrl(job.shopLat, job.shopLng)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-h-[42px] border border-blue-200 bg-blue-50 text-blue-700 font-bold py-2 rounded text-xs flex items-center justify-center gap-1"
+                    >
+                      🗺️ Chỉ đường tới Shop
+                    </a>
+                  )}
+                  <button
+                    onClick={() => acceptJob(job.id)}
+                    className="min-h-[42px] bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold py-2 rounded text-xs cursor-pointer"
+                  >
+                    NHẬN ĐƠN NGAY
+                  </button>
+                </div>
               </div>
             ))
           )}

@@ -723,6 +723,9 @@ seller.put('/shop', async (c) => {
     bankId?: string;
     bankAccount?: string;
     bankAccountName?: string;
+    latitude?: number;
+    longitude?: number;
+    fullAddress?: string;
   }>();
 
   const [updated] = await db
@@ -746,6 +749,9 @@ seller.put('/shop', async (c) => {
       bankAccount: body.bankAccount !== undefined ? body.bankAccount : shop.bankAccount,
       bankAccountName:
         body.bankAccountName !== undefined ? body.bankAccountName : shop.bankAccountName,
+      latitude: body.latitude !== undefined ? Number(body.latitude) : shop.latitude,
+      longitude: body.longitude !== undefined ? Number(body.longitude) : shop.longitude,
+      fullAddress: body.fullAddress !== undefined ? body.fullAddress : shop.fullAddress,
     })
     .where(eq(shops.id, shop.id))
     .returning();
