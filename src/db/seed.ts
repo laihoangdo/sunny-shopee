@@ -18,6 +18,8 @@ async function generateSeedSql() {
   const lines: string[] = [
     '-- Seed data V2 for Chợ Xã Hyper-Local Super Marketplace',
     'PRAGMA foreign_keys = OFF;',
+    'DELETE FROM coin_transactions;',
+    'DELETE FROM user_addresses;',
     'DELETE FROM market_sync_logs;',
     'DELETE FROM market_platforms;',
     'DELETE FROM local_services;',
@@ -367,6 +369,20 @@ async function generateSeedSql() {
   );
   lines.push(
     `INSERT INTO market_sync_logs (id, shop_id, platform_code, source_url, imported_count, status, created_at) VALUES (1, 1, 'SHOPEE', 'https://shopee.vn/gao-st25-chinh-hang', 3, 'SUCCESS', ${now - 2 * day});`
+  );
+
+  // ==================== V5 SEED DATA (USER ADDRESSES & COIN HISTORY) ====================
+  lines.push(
+    `INSERT INTO user_addresses (id, user_id, recipient_name, phone, province_id, district_id, ward_id, street_detail, latitude, longitude, is_default, label, created_at) VALUES (1, 4, 'Lê Minh Tuấn', '0909112233', 1, 1, 1, 'Số 12 Xóm 3, Thôn Đản Dị', 21.1415, 105.8468, 1, 'NHA_RIENG', ${now - 10 * day});`
+  );
+  lines.push(
+    `INSERT INTO user_addresses (id, user_id, recipient_name, phone, province_id, district_id, ward_id, street_detail, latitude, longitude, is_default, label, created_at) VALUES (2, 4, 'Lê Minh Tuấn (Cơ quan)', '0909112233', 1, 1, 3, 'Số 45 Đường Cao Lỗ, Trung tâm Huyện', 21.1376, 105.8519, 0, 'CO_QUAN', ${now - 5 * day});`
+  );
+  lines.push(
+    `INSERT INTO coin_transactions (id, user_id, amount, type, description, created_at) VALUES (1, 4, 500, 'ORDER_REWARD', 'Thưởng hoàn thành đơn hàng #CX20260001', ${now - 2 * day});`
+  );
+  lines.push(
+    `INSERT INTO coin_transactions (id, user_id, amount, type, description, created_at) VALUES (2, 4, 150, 'CHECKIN', 'Điểm danh nhận Xu ngày thứ 2', ${now - day});`
   );
 
   const scriptsDir = path.resolve(process.cwd(), 'scripts');

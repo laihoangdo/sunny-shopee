@@ -22,6 +22,7 @@ import { PartnerPortalPage } from './pages/partner/PartnerPortalPage';
 import { QrPosterPage } from './pages/seller/QrPosterPage';
 import { MultiMarketSyncPage } from './pages/seller/MultiMarketSyncPage';
 import { ServicesPage } from './pages/services/ServicesPage';
+import { AccountPage } from './pages/account/AccountPage';
 
 export function App() {
   return (
@@ -61,6 +62,14 @@ export function App() {
                   element={
                     <ProtectedRoute>
                       <OrdersPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/account/*"
+                  element={
+                    <ProtectedRoute>
+                      <AccountPage />
                     </ProtectedRoute>
                   }
                 />

@@ -106,10 +106,10 @@ export function MobileBottomBar() {
             type="button"
             onClick={() => {
               if (!user) return navigate('/login');
-              setShowAccountSheet(true);
+              navigate('/account');
             }}
             className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
-              isActive('/orders') ? 'text-[#ee4d2d]' : 'text-gray-500'
+              isActive('/account') || isActive('/orders') ? 'text-[#ee4d2d]' : 'text-gray-500'
             }`}
           >
             <User className="w-5 h-5" />

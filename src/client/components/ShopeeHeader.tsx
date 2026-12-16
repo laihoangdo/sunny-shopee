@@ -216,10 +216,17 @@ export function ShopeeHeader({
                 <button onClick={openChat} className="inline-flex items-center gap-1 hover:underline cursor-pointer">
                   <MessageCircle className="w-3.5 h-3.5" /> Chat
                 </button>
-                <Link to="/orders" className="inline-flex items-center gap-1 hover:underline">
+                <Link to="/account/orders" className="inline-flex items-center gap-1 hover:underline">
                   <Package className="w-3.5 h-3.5" /> Đơn mua
                 </Link>
-                <span className="font-medium text-yellow-100 max-w-[130px] truncate">{user.fullName}</span>
+                <Link
+                  to="/account"
+                  className="inline-flex items-center gap-1.5 font-bold text-yellow-100 hover:underline max-w-[160px]"
+                  title="Quản lý tài khoản cá nhân"
+                >
+                  <User className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{user.fullName}</span>
+                </Link>
                 <button
                   onClick={async () => {
                     await logout();

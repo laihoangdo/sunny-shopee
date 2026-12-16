@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { and, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import type { AppEnv } from '../types';
 import {
+  coinTransactions,
   communityPosts,
   conversations,
   debtRecords,
@@ -1105,6 +1106,14 @@ v2.post('/loyalty/checkin', requireAuth, async (c) => {
       lastCheckinAt: now,
     })
     .where(eq(users.id, u.id));
+
+  await db.insert(coinTransactions).values({
+    userId: u.id,
+    amount: reward,
+    type: 'CHECKIN',
+    description: `Điểm danh nhận Xu chuỗi ngày ${nextStreak}/7`,
+    createdAt: now,
+  });
 
   return c.json({
     ok: true,

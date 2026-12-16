@@ -26,6 +26,8 @@ export function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<'COD' | 'VIETQR' | 'CREDIT_BOOK'>('COD');
   const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false);
   const [eligibleCreditShops, setEligibleCreditShops] = useState<number[]>([]);
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [platformVoucherCode, setPlatformVoucherCode] = useState(
     () => localStorage.getItem('choxa_qr_voucher') || ''
   );
@@ -34,9 +36,27 @@ export function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [placedOrders, setPlacedOrders] = useState<any[] | null>(null);
 
+  const applySavedAddress = (addr: any) => {
+    setSelectedAddressId(addr.id);
+    setReceiverName(addr.recipientName);
+    setReceiverPhone(addr.phone);
+    setPId(addr.provinceId);
+    setDId(addr.districtId);
+    setWId(addr.wardId);
+    setAddressDetail(addr.streetDetail);
+  };
+
   React.useEffect(() => {
     apiFetch<{ eligibleShopIds: number[] }>('/api/orders/credit-eligibility')
       .then((res) => setEligibleCreditShops(res.eligibleShopIds || []))
+      .catch(() => {});
+    apiFetch<{ addresses: any[] }>('/api/user/addresses')
+      .then((res) => {
+        const list = res.addresses || [];
+        setSavedAddresses(list);
+        const def = list.find((a) => a.isDefault === 1) || list[0];
+        if (def) applySavedAddress(def);
+      })
       .catch(() => {});
   }, []);
 
@@ -155,11 +175,37 @@ export function CheckoutPage() {
       <ShopeeHeader />
       <main className="max-w-5xl mx-auto px-2.5 sm:px-3 py-4 sm:py-5">
         <form onSubmit={handleCheckout} className="space-y-4">
-          {/* 3-level Address */}
+          {/* 3-level Address + Saved Address Book Switcher */}
           <div className="bg-white rounded-sm shadow-xs p-5 border-t-4 border-[#ee4d2d]">
-            <h2 className="font-bold text-sm text-[#ee4d2d] flex items-center gap-2 mb-3">
-              <MapPin className="w-4 h-4" /> Địa Chỉ Nhận Hàng (3 Cấp + Thôn/Xóm)
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="font-bold text-sm text-[#ee4d2d] flex items-center gap-2">
+                <MapPin className="w-4 h-4" /> Địa Chỉ Nhận Hàng (3 Cấp + Thôn/Xóm)
+              </h2>
+              <Link to="/account/addresses" className="text-xs text-blue-600 hover:underline font-semibold">
+                Quản lý sổ địa chỉ →
+              </Link>
+            </div>
+            {savedAddresses.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto scrollbar-none pb-3 mb-3 border-b">
+                {savedAddresses.map((addr) => (
+                  <button
+                    type="button"
+                    key={addr.id}
+                    onClick={() => applySavedAddress(addr)}
+                    className={`shrink-0 max-w-[260px] text-left p-2.5 rounded-lg border text-xs cursor-pointer ${
+                      selectedAddressId === addr.id
+                        ? 'border-[#ee4d2d] bg-orange-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="font-bold text-gray-900 truncate">
+                      {addr.label === 'CO_QUAN' ? '🏢 Cơ quan' : '🏠 Nhà riêng'} • {addr.recipientName}
+                    </div>
+                    <div className="text-[11px] text-gray-500 truncate mt-0.5">{addr.fullAddress}</div>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="grid sm:grid-cols-2 gap-3 mb-3">
               <input
                 required

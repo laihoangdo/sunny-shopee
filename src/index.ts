@@ -16,6 +16,7 @@ import webhooks from './api/webhooks';
 import v2 from './api/v2';
 import v3 from './api/v3';
 import v4 from './api/v4';
+import userApi from './api/user';
 import { carts, getDb, groupBuys, products, shops, subscriptionPlans } from './db';
 import { calculateBaseSeoScore } from './lib/seo';
 
@@ -49,6 +50,7 @@ app.route('/api/seller', seller);
 app.route('/api/admin', admin);
 app.route('/api/chat', chat);
 app.route('/api/webhooks', webhooks);
+app.route('/api/user', userApi);
 app.route('/api', v2);
 app.route('/api', v3);
 app.route('/api', v4);

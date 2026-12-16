@@ -52,6 +52,10 @@ export const users = sqliteTable(
     districtId: integer('district_id').references(() => districts.id),
     wardId: integer('ward_id').references(() => wards.id),
     addressDetail: text('address_detail'),
+    gender: text('gender').default('OTHER'),
+    birthday: text('birthday').default(''),
+    latitude: real('latitude'),
+    longitude: real('longitude'),
     loyaltyPoints: integer('loyalty_points').notNull().default(0),
     checkinStreak: integer('checkin_streak').notNull().default(0),
     lastCheckinAt: integer('last_checkin_at'),
@@ -962,4 +966,53 @@ export const marketSyncLogs = sqliteTable(
     index('idx_sync_logs_shop').on(table.shopId),
     index('idx_sync_logs_platform').on(table.platformCode),
   ]
+);
+
+// ==================== V5 BUYER ACCOUNT CENTER ====================
+
+// 30. USER ADDRESSES (SỔ ĐỊA CHỈ NHẬN HÀNG 3 CẤP + GPS)
+export const userAddresses = sqliteTable(
+  'user_addresses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    recipientName: text('recipient_name').notNull(),
+    phone: text('phone').notNull(),
+    provinceId: integer('province_id')
+      .notNull()
+      .references(() => provinces.id),
+    districtId: integer('district_id')
+      .notNull()
+      .references(() => districts.id),
+    wardId: integer('ward_id')
+      .notNull()
+      .references(() => wards.id),
+    streetDetail: text('street_detail').notNull(),
+    latitude: real('latitude'),
+    longitude: real('longitude'),
+    isDefault: integer('is_default').notNull().default(0),
+    label: text('label', { enum: ['NHA_RIENG', 'CO_QUAN'] })
+      .notNull()
+      .default('NHA_RIENG'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [index('idx_user_addresses_user_id').on(table.userId)]
+);
+
+// 31. COIN TRANSACTIONS (LỊCH SỬ CỘNG / TRỪ XU)
+export const coinTransactions = sqliteTable(
+  'coin_transactions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    type: text('type', { enum: ['CHECKIN', 'ORDER_REWARD', 'ORDER_SPEND', 'REFUND'] }).notNull(),
+    description: text('description').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [index('idx_coin_tx_user_id').on(table.userId)]
 );
