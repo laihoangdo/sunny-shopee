@@ -4,6 +4,7 @@ import { Bike, MapPin, Phone, CheckCircle2, LogOut, RefreshCw, Wallet } from 'lu
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { formatVnd, googleMapsDirUrl } from '../../lib/format';
+import { ThemeToggle } from '../../components/ThemeToggle';
 
 export function DriverPortalPage() {
   const { user, logout } = useAuth();
@@ -55,7 +56,8 @@ export function DriverPortalPage() {
               <div className="text-[11px] text-white/90">{user?.fullName}</div>
             </div>
           </div>
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex items-center gap-2.5 text-xs">
+            <ThemeToggle variant="header" showLabel />
             <Link to="/" className="hover:underline">
               Trang chủ
             </Link>

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Printer, Download, ArrowLeft, QrCode, Sparkles, MapPin } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
+import { ThemeToggle } from '../../components/ThemeToggle';
 
 export function QrPosterPage() {
   const [shop, setShop] = useState<any>(null);
@@ -41,7 +42,8 @@ export function QrPosterPage() {
         <Link to="/seller" className="text-xs font-bold text-gray-700 hover:text-[#ee4d2d] flex items-center gap-1">
           <ArrowLeft className="w-4 h-4" /> Quay lại Kênh Đại Lý
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <ThemeToggle variant="surface" showLabel />
           <span className="text-xs bg-white px-3 py-1.5 rounded border font-semibold">
             Lượt quét QR: <strong className="text-[#ee4d2d]">{shop.qrScansCount || 0}</strong> • Đơn từ QR:{' '}
             <strong className="text-emerald-700">{shop.qrOrdersCount || 0}</strong>
@@ -62,7 +64,7 @@ export function QrPosterPage() {
       </div>
 
       {/* Printable A4/A5 Counter Poster (viewport-fitted on Mobile, crisp A4/A5 on print) */}
-      <div className="w-full max-w-[560px] mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border-4 border-[#ee4d2d] print:shadow-none print:border-4 print:rounded-none">
+      <div className="print-preserve-light w-full max-w-[560px] mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border-4 border-[#ee4d2d] print:shadow-none print:border-4 print:rounded-none">
         <div className="shopee-gradient text-white text-center px-4 sm:px-6 py-5 sm:py-6">
           <div className="inline-flex items-center gap-1.5 bg-white/20 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold mb-2">
             <Sparkles className="w-3.5 h-3.5 text-yellow-200 shrink-0" /> ĐẶT HÀNG ONLINE — GIAO NHANH 15 PHÚT

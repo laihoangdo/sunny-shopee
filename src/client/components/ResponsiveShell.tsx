@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 
 export interface ShellNavItem {
   id: string;
@@ -96,14 +97,17 @@ export function ResponsiveShell({
       <aside className={`hidden lg:flex w-64 border-r shadow-xs flex-col shrink-0 ${sidebarBg}`}>
         <div className={`${isDark ? 'p-4 border-b border-gray-800' : `${headerGradientClass} text-white p-4`}`}>
           <div className="flex items-center justify-between gap-2">
-            <span className={`font-black text-lg tracking-tight ${isDark ? 'text-[#ee4d2d]' : 'text-white'}`}>
+            <span className={`font-black text-lg tracking-tight truncate ${isDark ? 'text-[#ee4d2d]' : 'text-white'}`}>
               {title}
             </span>
-            {badge && (
-              <span className="text-[10px] bg-white/20 text-white px-2 py-0.5 rounded font-bold shrink-0">
-                {badge}
-              </span>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {badge && (
+                <span className="text-[10px] bg-white/20 text-white px-2 py-0.5 rounded font-bold shrink-0">
+                  {badge}
+                </span>
+              )}
+              <ThemeToggle variant="header" />
+            </div>
           </div>
           {subtitle && (
             <div className={`text-xs mt-1 truncate ${isDark ? 'text-gray-400' : 'text-white/90'}`}>
@@ -138,7 +142,10 @@ export function ResponsiveShell({
               {subtitle && <div className="text-[11px] opacity-85 truncate">{subtitle}</div>}
             </div>
           </div>
-          {topRightAction && <div className="shrink-0">{topRightAction}</div>}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ThemeToggle variant="icon" />
+            {topRightAction}
+          </div>
         </div>
       </header>
 

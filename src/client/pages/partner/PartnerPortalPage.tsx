@@ -17,6 +17,7 @@ import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
 import { ResponsiveDataList } from '../../components/ResponsiveDataList';
 import { ResponsiveModal } from '../../components/ResponsiveModal';
+import { ThemeToggle } from '../../components/ThemeToggle';
 
 export function PartnerPortalPage() {
   const { user, logout } = useAuth();
@@ -115,7 +116,8 @@ export function PartnerPortalPage() {
               <MapPin className="w-3.5 h-3.5" /> Phụ trách: {partner.regionLabel} • {user?.fullName}
             </div>
           </div>
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex items-center gap-3 text-xs flex-wrap">
+            <ThemeToggle variant="header" showLabel />
             <button
               onClick={() => setShowCreateShop(true)}
               className="bg-white text-[#ee4d2d] hover:bg-orange-50 px-3.5 py-2 rounded font-bold flex items-center gap-1 shadow cursor-pointer"

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { ShopeeHeader } from '../../components/ShopeeHeader';
 import { ResponsiveModal } from '../../components/ResponsiveModal';
+import { ThemeModeSelector } from '../../components/ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 import { useLocationArea } from '../../context/LocationContext';
 import { useCart } from '../../context/CartContext';
@@ -410,6 +411,9 @@ export function AccountPage() {
               Lưu Hồ Sơ
             </button>
           </form>
+
+          {/* Theme Light/Dark Selector */}
+          <ThemeModeSelector />
 
           {/* Change Password */}
           <form onSubmit={handleChangePassword} className="bg-white rounded-xl shadow-xs p-4 sm:p-6 space-y-3">
@@ -989,6 +993,9 @@ export function AccountPage() {
                 })}
               </div>
             </div>
+
+            {/* Light / Dark / System Theme Switcher */}
+            <ThemeModeSelector />
 
             {/* Thumb-friendly Menu Cards */}
             <div className="bg-white rounded-xl shadow-xs divide-y">

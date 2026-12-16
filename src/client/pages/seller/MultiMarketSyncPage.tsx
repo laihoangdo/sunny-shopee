@@ -21,6 +21,7 @@ import {
 import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
 import { UpgradePlanModal } from '../../components/UpgradePlanModal';
+import { ThemeToggle } from '../../components/ThemeToggle';
 
 const SAMPLE_CSV = `Tên sản phẩm,SKU,Giá bán,Tồn kho,Link ảnh,Mô tả
 Gạo Nếp Cái Hoa Vàng Túi 2kg,NEP-2KG,78000,40,https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80,Gạo nếp thơm dẻo đặc sản
@@ -334,14 +335,17 @@ export function MultiMarketSyncPage() {
               <Sparkles className="w-4 h-4 text-yellow-200" /> ĐỒNG BỘ ĐA SÀN &amp; SHOPEE OPEN API v2
             </h1>
           </div>
-          <button
-            type="button"
-            onClick={() => setUpgradeModal({ open: true })}
-            className="text-xs bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full font-bold flex items-center gap-1 cursor-pointer"
-          >
-            <Crown className="w-3.5 h-3.5 text-yellow-200" />
-            {quota.used}/{quota.max === -1 ? '∞' : quota.max} SP ({quota.planName})
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle variant="header" showLabel />
+            <button
+              type="button"
+              onClick={() => setUpgradeModal({ open: true })}
+              className="text-xs bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <Crown className="w-3.5 h-3.5 text-yellow-200" />
+              {quota.used}/{quota.max === -1 ? '∞' : quota.max} SP ({quota.planName})
+            </button>
+          </div>
         </div>
       </header>
 

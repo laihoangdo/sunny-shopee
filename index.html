@@ -9,6 +9,27 @@
     <meta name="theme-color" content="#ee4d2d" />
     <title>Chợ Xã — Sàn TMĐT Bản Địa Hóa Chuẩn Shopee</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('choxa_theme') || 'system';
+          var isDark =
+            saved === 'dark' ||
+            (saved === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#181b24');
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-[#f5f5f5] text-gray-900 antialiased overflow-x-hidden">
     <div id="root" class="min-h-[100dvh] overflow-x-hidden"></div>

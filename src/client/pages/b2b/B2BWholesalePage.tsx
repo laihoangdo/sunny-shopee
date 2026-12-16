@@ -4,6 +4,7 @@ import { Boxes, ShoppingCart, ArrowLeft, Plus, TrendingUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
+import { ThemeToggle } from '../../components/ThemeToggle';
 
 export function B2BWholesalePage() {
   const { user } = useAuth();
@@ -68,19 +69,22 @@ export function B2BWholesalePage() {
               <Boxes className="w-5 h-5" /> CHỢ SỈ B2B (TỔNG KHO → TẠP HÓA)
             </h1>
           </div>
-          {user?.role === 'ADMIN' && (
-            <div className="flex items-center gap-3">
-              <span className="text-xs bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full font-bold flex items-center gap-1">
-                <TrendingUp className="w-3.5 h-3.5" /> Hoa hồng B2B: {formatVnd(totalCommission)}
-              </span>
-              <button
-                onClick={() => setShowAdd((s) => !s)}
-                className="bg-[#ee4d2d] text-white px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Đăng Lô Sỉ
-              </button>
-            </div>
-          )}
+          <div className="flex items-center gap-3 flex-wrap">
+            <ThemeToggle variant="header" showLabel />
+            {user?.role === 'ADMIN' && (
+              <>
+                <span className="text-xs bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full font-bold flex items-center gap-1">
+                  <TrendingUp className="w-3.5 h-3.5" /> Hoa hồng B2B: {formatVnd(totalCommission)}
+                </span>
+                <button
+                  onClick={() => setShowAdd((s) => !s)}
+                  className="bg-[#ee4d2d] text-white px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Đăng Lô Sỉ
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 

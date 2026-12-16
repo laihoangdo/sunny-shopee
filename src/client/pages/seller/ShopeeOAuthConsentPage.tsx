@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSearchParams, Link } from 'react-router';
 import { ShieldCheck, CheckCircle2, Lock, Store, ArrowLeft, KeyRound } from 'lucide-react';
+import { ThemeToggle } from '../../components/ThemeToggle';
 
 export function ShopeeOAuthConsentPage() {
   const [params] = useSearchParams();
@@ -26,13 +27,16 @@ export function ShopeeOAuthConsentPage() {
       <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-orange-200 overflow-hidden">
         {/* Shopee Open Platform Header */}
         <div className="bg-gradient-to-r from-[#ee4d2d] to-[#ff6633] text-white p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-black text-lg">
               <Store className="w-6 h-6" /> Shopee Open Platform
             </div>
-            <span className="bg-white/20 text-[10px] font-bold px-2 py-0.5 rounded-full">
-              MOCK DEMO OAUTH v2
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="bg-white/20 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                MOCK DEMO OAUTH v2
+              </span>
+              <ThemeToggle variant="header" />
+            </div>
           </div>
           <p className="text-xs text-white/90 mt-1">
             Cổng Ủy Quyền Kết Nối Shop Shopee chính thức (Chế độ Sandbox/Demo Simulator)

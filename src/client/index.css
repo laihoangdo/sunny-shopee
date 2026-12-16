@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-shopee: #ee4d2d;
@@ -13,10 +14,226 @@ body {
   color: #222;
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .shopee-gradient {
   background: linear-gradient(180deg, #f53d2d 0%, #ff6633 100%);
+}
+
+/* =========================================================================
+   GLOBAL DARK MODE DESIGN SYSTEM (COVERS EVERY PORTAL, PAGE, MODAL & CHAT)
+   ========================================================================= */
+html.dark,
+html.dark body {
+  background-color: #0f1117;
+  color: #f3f4f6;
+}
+
+html.dark .shopee-gradient {
+  background: linear-gradient(180deg, #c93319 0%, #e04a26 100%);
+}
+
+/* Primary Page Canvas & Subtle Surfaces */
+html.dark .bg-\[\#f5f5f5\],
+html.dark .bg-\[\#fafafa\] {
+  background-color: #0f1117 !important;
+}
+
+html.dark .bg-white:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .bg-white\/95:not(.print-preserve-light) {
+  background-color: #181b24 !important;
+}
+
+html.dark .bg-gray-50:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .bg-gray-50\/60:not(.print-preserve-light),
+html.dark .bg-gray-50\/50:not(.print-preserve-light) {
+  background-color: #1e2330 !important;
+}
+
+html.dark .bg-gray-100:not(.print-preserve-light):not(.print-preserve-light *) {
+  background-color: #242a38 !important;
+}
+
+html.dark .bg-gray-200:not(.print-preserve-light) {
+  background-color: #2e3547 !important;
+}
+
+html.dark .hover\:bg-gray-50:hover,
+html.dark .hover\:bg-gray-100:hover,
+html.dark .hover\:bg-white:hover {
+  background-color: #272e3f !important;
+}
+
+/* Tinted Status & Callout Surfaces */
+html.dark .bg-orange-50:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .bg-orange-50\/50,
+html.dark .bg-orange-50\/40,
+html.dark .bg-orange-100 {
+  background-color: rgba(238, 77, 45, 0.14) !important;
+}
+
+html.dark .bg-amber-50:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+}
+
+html.dark .bg-emerald-50:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+}
+
+html.dark .bg-red-50:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+}
+
+html.dark .bg-blue-50:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .bg-blue-100,
+html.dark .bg-sky-50 {
+  background-color: rgba(59, 130, 246, 0.15) !important;
+}
+
+html.dark .bg-indigo-50:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+}
+
+html.dark .bg-purple-50,
+html.dark .bg-purple-100 {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+}
+
+html.dark .from-orange-50 {
+  --tw-gradient-from: rgba(238, 77, 45, 0.16) !important;
+}
+html.dark .to-amber-50 {
+  --tw-gradient-to: rgba(245, 158, 11, 0.14) !important;
+}
+
+/* Typography Contrast (WCAG AA on Dark Surfaces) */
+html.dark .text-gray-900:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .text-gray-950:not(.print-preserve-light):not(.print-preserve-light *) {
+  color: #f3f4f6 !important;
+}
+
+html.dark .text-gray-800:not(.print-preserve-light):not(.print-preserve-light *) {
+  color: #e5e7eb !important;
+}
+
+html.dark .text-gray-700:not(.print-preserve-light):not(.print-preserve-light *) {
+  color: #d1d5db !important;
+}
+
+html.dark .text-gray-600:not(.print-preserve-light):not(.print-preserve-light *) {
+  color: #9ca3af !important;
+}
+
+html.dark .text-gray-500:not(.print-preserve-light):not(.print-preserve-light *) {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-amber-900,
+html.dark .text-amber-800 {
+  color: #fde68a !important;
+}
+
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-red-900,
+html.dark .text-red-800,
+html.dark .text-red-700 {
+  color: #fca5a5 !important;
+}
+
+html.dark .text-indigo-800,
+html.dark .text-indigo-700 {
+  color: #a5b4fc !important;
+}
+
+html.dark .text-blue-800,
+html.dark .text-blue-700 {
+  color: #93c5fd !important;
+}
+
+/* Keep dark text readable on bright solid yellow/emerald/amber pills */
+html.dark .bg-yellow-300,
+html.dark .bg-yellow-400,
+html.dark .bg-amber-400,
+html.dark .bg-amber-500,
+html.dark .bg-emerald-400 {
+  color: #111827 !important;
+}
+
+/* Borders & Dividers */
+html.dark .border:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .border-t:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .border-b:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .border-r:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .border-l:not(.print-preserve-light):not(.print-preserve-light *),
+html.dark .border-gray-100:not(.print-preserve-light),
+html.dark .border-gray-200:not(.print-preserve-light),
+html.dark .border-gray-300:not(.print-preserve-light) {
+  border-color: #2a3142 !important;
+}
+
+html.dark .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-color: #2a3142 !important;
+}
+
+html.dark .border-orange-200,
+html.dark .border-orange-300 {
+  border-color: rgba(238, 77, 45, 0.38) !important;
+}
+
+html.dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.38) !important;
+}
+
+html.dark .border-red-200,
+html.dark .border-red-300 {
+  border-color: rgba(239, 68, 68, 0.38) !important;
+}
+
+html.dark .border-indigo-200 {
+  border-color: rgba(99, 102, 241, 0.38) !important;
+}
+
+/* Form Controls (Inputs, Selects, Textareas) */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.print-preserve-light *),
+html.dark select:not(.print-preserve-light *),
+html.dark textarea:not(.print-preserve-light *) {
+  background-color: #131720 !important;
+  color: #f3f4f6 !important;
+  border-color: #343d52 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Preserve crisp white background behind VietQR / QR Code images for reliable scanning */
+html.dark img[alt*="QR"],
+html.dark img[alt*="VietQR"] {
+  background-color: #ffffff !important;
+  padding: 6px;
+}
+
+/* Preserve print poster light theme */
+.print-preserve-light {
+  background-color: #ffffff !important;
+  color: #111827 !important;
 }
 
 /* Safe area helpers for notched iOS & Android devices */
@@ -64,8 +281,11 @@ body {
 
 /* Crisp A4/A5 printing for Counter QR Poster & Shipping Slips */
 @media print {
+  html.dark,
+  html.dark body,
   body {
     background: #fff !important;
+    color: #111 !important;
   }
   @page {
     size: A5 portrait;

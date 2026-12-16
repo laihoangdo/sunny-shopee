@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { Store, User, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocationArea } from '../context/LocationContext';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 export function LoginPage() {
   const { login, register } = useAuth();
@@ -79,9 +80,12 @@ export function LoginPage() {
               <div className="text-[11px] text-gray-500">Đăng nhập 1 cửa • Tự động phân quyền</div>
             </div>
           </Link>
-          <Link to="/" className="text-xs text-[#ee4d2d] hover:underline">
-            ← Quay lại trang mua sắm
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle variant="surface" showLabel />
+            <Link to="/" className="text-xs text-[#ee4d2d] hover:underline">
+              ← Quay lại trang mua sắm
+            </Link>
+          </div>
         </div>
       </header>
 

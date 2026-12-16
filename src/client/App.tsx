@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { LocationProvider } from './context/LocationContext';
 import { CartProvider } from './context/CartContext';
 import { ChatProvider } from './context/ChatContext';
@@ -28,7 +29,8 @@ import { AccountPage } from './pages/account/AccountPage';
 
 export function App() {
   return (
-    <BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
       <AuthProvider>
         <LocationProvider>
           <CartProvider>
@@ -157,7 +159,8 @@ export function App() {
           </CartProvider>
         </LocationProvider>
       </AuthProvider>
-    </BrowserRouter>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }
 

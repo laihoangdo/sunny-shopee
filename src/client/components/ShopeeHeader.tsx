@@ -28,6 +28,7 @@ import { apiFetch } from '../lib/api';
 import { formatTime } from '../lib/format';
 import { ResponsiveModal } from './ResponsiveModal';
 import { MobileBottomBar } from './MobileBottomBar';
+import { ThemeToggle } from './ThemeToggle';
 
 const QUICK_KEYWORDS = ['Gạo ST25', 'Sữa tươi TH', 'Nước mắm', 'Mì Hảo Hảo', 'Dầu ăn', 'Nước giặt'];
 
@@ -165,6 +166,7 @@ export function ShopeeHeader({
           </div>
 
           <div className="flex items-center gap-3 relative">
+            <ThemeToggle variant="header" showLabel />
             {user ? (
               <>
                 <span className="inline-flex items-center gap-1 bg-white/15 px-2 py-0.5 rounded-full text-yellow-200 font-bold">
@@ -321,6 +323,9 @@ export function ShopeeHeader({
               ))}
             </div>
           </div>
+
+          {/* Mobile Quick Theme Toggle */}
+          <ThemeToggle variant="icon" className="md:hidden" />
 
           {/* Cart Button */}
           <Link
