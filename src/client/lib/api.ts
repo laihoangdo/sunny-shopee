@@ -1,10 +1,12 @@
 export class ApiError extends Error {
   status: number;
   code?: string;
-  constructor(message: string, status: number, code?: string) {
+  data?: Record<string, any>;
+  constructor(message: string, status: number, code?: string, data?: Record<string, any>) {
     super(message);
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -29,9 +31,10 @@ export async function apiFetch<T = any>(
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new ApiError(
-      data?.error || `Lỗi kết nối (${res.status})`,
+      data?.message || data?.error || `Lỗi kết nối (${res.status})`,
       res.status,
-      data?.code
+      data?.code,
+      data
     );
   }
   return data as T;

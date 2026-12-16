@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLocationArea } from '../context/LocationContext';
 import { useCart } from '../context/CartContext';
 import { useChat } from '../context/ChatContext';
+import { useRealtimeNotifications } from '../context/NotificationContext';
 import { apiFetch } from '../lib/api';
 import { formatTime } from '../lib/format';
 import { ResponsiveModal } from './ResponsiveModal';
@@ -53,6 +54,7 @@ export function ShopeeHeader({
   } = useLocationArea();
   const { totalItems } = useCart();
   const { openChat } = useChat();
+  const { unreadChatCount, unreadSystemCount, setUnreadSystemCount } = useRealtimeNotifications();
   const navigate = useNavigate();
 
   const [q, setQ] = useState(searchQuery);
@@ -62,20 +64,19 @@ export function ShopeeHeader({
   const [tmpW, setTmpW] = useState<number | null>(wardId);
   const [showNotif, setShowNotif] = useState(false);
   const [notifs, setNotifs] = useState<any[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+
+  const loadNotifs = () => {
+    if (!user) return;
+    apiFetch<{ notifications: any[]; unreadCount: number }>('/api/notifications')
+      .then((res) => {
+        setNotifs(res.notifications || []);
+        setUnreadSystemCount(res.unreadCount || 0);
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
-    if (!user) return;
-    const loadNotifs = () =>
-      apiFetch<{ notifications: any[]; unreadCount: number }>('/api/notifications')
-        .then((res) => {
-          setNotifs(res.notifications || []);
-          setUnreadCount(res.unreadCount || 0);
-        })
-        .catch(() => {});
     loadNotifs();
-    const t = setInterval(loadNotifs, 20000);
-    return () => clearInterval(t);
   }, [user]);
 
   const filteredDistricts = districts.filter((d) => !tmpP || d.provinceId === tmpP);
@@ -171,19 +172,20 @@ export function ShopeeHeader({
                 </span>
                 <button
                   onClick={async () => {
+                    loadNotifs();
                     setShowNotif((s) => !s);
-                    if (unreadCount > 0) {
+                    if (unreadSystemCount > 0) {
                       await apiFetch('/api/notifications/read-all', { method: 'POST' }).catch(() => {});
-                      setUnreadCount(0);
+                      setUnreadSystemCount(0);
                     }
                   }}
                   className="relative inline-flex items-center gap-1 hover:underline cursor-pointer"
                   title="Thông báo toàn Xã"
                 >
                   <Bell className="w-4 h-4" />
-                  {unreadCount > 0 && (
+                  {unreadSystemCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 bg-yellow-300 text-gray-900 text-[9px] font-black min-w-[15px] h-4 px-1 rounded-full flex items-center justify-center">
-                      {unreadCount}
+                      {unreadSystemCount}
                     </span>
                   )}
                 </button>
@@ -213,8 +215,16 @@ export function ShopeeHeader({
                     </div>
                   </div>
                 )}
-                <button onClick={openChat} className="inline-flex items-center gap-1 hover:underline cursor-pointer">
+                <button
+                  onClick={openChat}
+                  className="relative inline-flex items-center gap-1 hover:underline cursor-pointer"
+                >
                   <MessageCircle className="w-3.5 h-3.5" /> Chat
+                  {unreadChatCount > 0 && (
+                    <span className="bg-red-600 ring-1 ring-white text-white text-[9px] font-black min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center animate-pulse">
+                      {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                    </span>
+                  )}
                 </button>
                 <Link to="/account/orders" className="inline-flex items-center gap-1 hover:underline">
                   <Package className="w-3.5 h-3.5" /> Đơn mua

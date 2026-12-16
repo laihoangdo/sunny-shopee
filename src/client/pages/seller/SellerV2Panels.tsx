@@ -357,11 +357,17 @@ export function SellerCreditBookPanel() {
 
 export function SellerStaffsPanel() {
   const [staffs, setStaffs] = useState<any[]>([]);
+  const [maxStaff, setMaxStaff] = useState(0);
+  const [planName, setPlanName] = useState('Gói Cơ bản');
   const [form, setForm] = useState({ fullName: '', email: '', password: '', phone: '' });
 
   const load = useCallback(async () => {
-    const res = await apiFetch<{ staffs: any[] }>('/api/seller/staffs').catch(() => ({ staffs: [] }));
+    const res = await apiFetch<{ staffs: any[]; maxStaff?: number; planName?: string }>(
+      '/api/seller/staffs'
+    ).catch(() => ({ staffs: [], maxStaff: 0, planName: 'Gói Cơ bản' }));
     setStaffs(res.staffs || []);
+    setMaxStaff(res.maxStaff ?? 0);
+    setPlanName(res.planName || 'Gói Cơ bản');
   }, []);
 
   useEffect(() => {
@@ -385,9 +391,14 @@ export function SellerStaffsPanel() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold flex items-center gap-2">
-        <Users className="w-5 h-5 text-[#ee4d2d]" /> Tài Khoản Nhân Viên / Thu Ngân Phụ (Tối đa 3)
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-bold flex items-center gap-2">
+          <Users className="w-5 h-5 text-[#ee4d2d]" /> Tài Khoản Nhân Viên / Thu Ngân Phụ ({staffs.length}/{maxStaff})
+        </h1>
+        <span className="text-xs font-bold bg-orange-100 text-[#ee4d2d] px-2.5 py-1 rounded-full">
+          {planName}: tối đa {maxStaff} nhân viên (Free: 0 • Pro: 2 • VIP: 5)
+        </span>
+      </div>
       <p className="text-xs text-gray-600">
         Nhân viên chỉ được chốt đơn hàng và chat với khách, không xem được báo cáo doanh thu tổng của Shop.
       </p>

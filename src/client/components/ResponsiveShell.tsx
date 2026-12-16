@@ -40,6 +40,7 @@ export function ResponsiveShell({
     onClick: () => void;
     active?: boolean;
     highlight?: boolean;
+    badgeCount?: number;
   }>;
   topRightAction?: React.ReactNode;
   children: React.ReactNode;
@@ -195,11 +196,16 @@ export function ResponsiveShell({
                   }`}
                 >
                   <div
-                    className={`p-1.5 rounded-full ${
+                    className={`relative p-1.5 rounded-full ${
                       act.highlight ? 'bg-[#ee4d2d] text-white shadow' : ''
                     }`}
                   >
                     <Icon className="w-5 h-5" />
+                    {(act.badgeCount || 0) > 0 && (
+                      <span className="absolute -top-0.5 -right-1 bg-red-600 ring-2 ring-white text-white text-[9px] font-black min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center animate-pulse">
+                        {act.badgeCount! > 99 ? '99+' : act.badgeCount}
+                      </span>
+                    )}
                   </div>
                   <span className="truncate max-w-[78px]">{act.label}</span>
                 </button>

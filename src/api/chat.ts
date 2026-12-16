@@ -1,16 +1,67 @@
 import { Hono } from 'hono';
-import { and, asc, desc, eq, gt, ne } from 'drizzle-orm';
-import type { AppEnv } from '../types';
+import { and, asc, desc, eq, gt, ne, sql } from 'drizzle-orm';
+import type { AppEnv, AuthUser } from '../types';
 import { conversations, getDb, messages, shops, users } from '../db';
 import { requireAuth } from './middleware';
 
 const chat = new Hono<AppEnv>();
 chat.use('*', requireAuth);
 
-// List conversations for current user based on role
+function isBuyerLikeRole(role: AuthUser['role']) {
+  return role === 'USER' || role === 'DRIVER' || role === 'SUB_ADMIN';
+}
+
+function canAccessConversation(
+  user: AuthUser,
+  conv: typeof conversations.$inferSelect
+): boolean {
+  if (isBuyerLikeRole(user.role) && conv.type === 'USER_VENDOR' && conv.userId === user.id) {
+    return true;
+  }
+  if ((user.role === 'VENDOR' || user.role === 'STAFF') && conv.shopId === user.shopId) {
+    if (user.role === 'STAFF' && conv.type !== 'USER_VENDOR') return false;
+    return true;
+  }
+  if (user.role === 'ADMIN' && conv.type === 'VENDOR_ADMIN') {
+    return true;
+  }
+  return false;
+}
+
+function getUnreadResetPatch(
+  user: AuthUser,
+  conv: typeof conversations.$inferSelect
+): Partial<typeof conversations.$inferInsert> {
+  if (conv.type === 'VENDOR_ADMIN') {
+    if (user.role === 'ADMIN') return { adminUnreadCount: 0 };
+    return { vendorUnreadCount: 0 };
+  }
+  if (user.role === 'VENDOR' || user.role === 'STAFF') {
+    return { vendorUnreadCount: 0 };
+  }
+  return { userUnreadCount: 0 };
+}
+
+// List conversations for current user based on role (includes atomic unreadCount)
 chat.get('/conversations', async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
+
+  const selectShape = {
+    id: conversations.id,
+    type: conversations.type,
+    userId: conversations.userId,
+    shopId: conversations.shopId,
+    adminId: conversations.adminId,
+    userUnreadCount: conversations.userUnreadCount,
+    vendorUnreadCount: conversations.vendorUnreadCount,
+    adminUnreadCount: conversations.adminUnreadCount,
+    lastMessageText: conversations.lastMessageText,
+    lastMessageAt: conversations.lastMessageAt,
+    shopName: shops.name,
+    shopLogo: shops.logoUrl,
+    buyerName: users.fullName,
+  };
 
   let rows: Array<{
     id: number;
@@ -18,6 +69,9 @@ chat.get('/conversations', async (c) => {
     userId: number | null;
     shopId: number;
     adminId: number | null;
+    userUnreadCount: number;
+    vendorUnreadCount: number;
+    adminUnreadCount: number;
     lastMessageText: string | null;
     lastMessageAt: number;
     shopName: string;
@@ -25,20 +79,9 @@ chat.get('/conversations', async (c) => {
     buyerName: string | null;
   }> = [];
 
-  if (user.role === 'USER') {
+  if (isBuyerLikeRole(user.role)) {
     rows = await db
-      .select({
-        id: conversations.id,
-        type: conversations.type,
-        userId: conversations.userId,
-        shopId: conversations.shopId,
-        adminId: conversations.adminId,
-        lastMessageText: conversations.lastMessageText,
-        lastMessageAt: conversations.lastMessageAt,
-        shopName: shops.name,
-        shopLogo: shops.logoUrl,
-        buyerName: users.fullName,
-      })
+      .select(selectShape)
       .from(conversations)
       .innerJoin(shops, eq(conversations.shopId, shops.id))
       .leftJoin(users, eq(conversations.userId, users.id))
@@ -47,18 +90,7 @@ chat.get('/conversations', async (c) => {
   } else if (user.role === 'VENDOR' || user.role === 'STAFF') {
     if (!user.shopId) return c.json({ conversations: [] });
     rows = await db
-      .select({
-        id: conversations.id,
-        type: conversations.type,
-        userId: conversations.userId,
-        shopId: conversations.shopId,
-        adminId: conversations.adminId,
-        lastMessageText: conversations.lastMessageText,
-        lastMessageAt: conversations.lastMessageAt,
-        shopName: shops.name,
-        shopLogo: shops.logoUrl,
-        buyerName: users.fullName,
-      })
+      .select(selectShape)
       .from(conversations)
       .innerJoin(shops, eq(conversations.shopId, shops.id))
       .leftJoin(users, eq(conversations.userId, users.id))
@@ -69,20 +101,8 @@ chat.get('/conversations', async (c) => {
       )
       .orderBy(desc(conversations.lastMessageAt));
   } else {
-    // ADMIN sees all VENDOR_ADMIN conversations
     rows = await db
-      .select({
-        id: conversations.id,
-        type: conversations.type,
-        userId: conversations.userId,
-        shopId: conversations.shopId,
-        adminId: conversations.adminId,
-        lastMessageText: conversations.lastMessageText,
-        lastMessageAt: conversations.lastMessageAt,
-        shopName: shops.name,
-        shopLogo: shops.logoUrl,
-        buyerName: users.fullName,
-      })
+      .select(selectShape)
       .from(conversations)
       .innerJoin(shops, eq(conversations.shopId, shops.id))
       .leftJoin(users, eq(conversations.userId, users.id))
@@ -91,17 +111,26 @@ chat.get('/conversations', async (c) => {
   }
 
   return c.json({
-    conversations: rows.map((r) => ({
-      ...r,
-      peerName:
-        r.type === 'VENDOR_ADMIN'
-          ? user.role === 'ADMIN'
-            ? r.shopName
-            : 'Hỗ Trợ Admin Sàn Chợ Xã'
-          : user.role === 'USER'
-            ? r.shopName
-            : r.buyerName || 'Khách hàng',
-    })),
+    conversations: rows.map((r) => {
+      const unreadCount =
+        user.role === 'ADMIN'
+          ? r.adminUnreadCount
+          : user.role === 'VENDOR' || user.role === 'STAFF'
+            ? r.vendorUnreadCount
+            : r.userUnreadCount;
+      return {
+        ...r,
+        unreadCount,
+        peerName:
+          r.type === 'VENDOR_ADMIN'
+            ? user.role === 'ADMIN'
+              ? r.shopName
+              : 'Hỗ Trợ Admin Sàn Chợ Xã'
+            : isBuyerLikeRole(user.role)
+              ? r.shopName
+              : r.buyerName || 'Khách hàng',
+      };
+    }),
   });
 });
 
@@ -142,6 +171,9 @@ chat.post('/conversations', async (c) => {
         userId: null,
         shopId: targetShopId,
         adminId: adminUser?.id ?? null,
+        userUnreadCount: 0,
+        vendorUnreadCount: 0,
+        adminUnreadCount: 0,
         lastMessageText: 'Bắt đầu cuộc trò chuyện hỗ trợ',
         lastMessageAt: now,
         createdAt: now,
@@ -176,6 +208,9 @@ chat.post('/conversations', async (c) => {
       userId: user.id,
       shopId,
       adminId: null,
+      userUnreadCount: 0,
+      vendorUnreadCount: 0,
+      adminUnreadCount: 0,
       lastMessageText: 'Xin chào shop!',
       lastMessageAt: now,
       createdAt: now,
@@ -185,7 +220,44 @@ chat.post('/conversations', async (c) => {
   return c.json({ conversation: created }, 201);
 });
 
-// Smart polling endpoint: fetches messages (optionally only afterId)
+// Explicitly mark a conversation as read (resets atomic counter + marks messages is_read = 1)
+chat.post('/conversations/:id/read', async (c) => {
+  const user = c.get('user')!;
+  const conversationId = Number(c.req.param('id'));
+  const db = getDb(c.env.DB);
+
+  const [conv] = await db
+    .select()
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+    .limit(1);
+
+  if (!conv) return c.json({ error: 'Không tìm thấy hội thoại' }, 404);
+  if (!canAccessConversation(user, conv)) {
+    return c.json({ error: 'Không có quyền truy cập hội thoại này' }, 403);
+  }
+
+  await Promise.all([
+    db
+      .update(messages)
+      .set({ isRead: 1 })
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          ne(messages.senderId, user.id),
+          eq(messages.isRead, 0)
+        )
+      ),
+    db
+      .update(conversations)
+      .set(getUnreadResetPatch(user, conv))
+      .where(eq(conversations.id, conversationId)),
+  ]);
+
+  return c.json({ ok: true });
+});
+
+// Smart polling endpoint: fetches messages (optionally only afterId) & resets unread counter
 chat.get('/conversations/:id/messages', async (c) => {
   const user = c.get('user')!;
   const conversationId = Number(c.req.param('id'));
@@ -199,14 +271,9 @@ chat.get('/conversations/:id/messages', async (c) => {
     .limit(1);
 
   if (!conv) return c.json({ error: 'Không tìm thấy hội thoại' }, 404);
-
-  // Access check
-  const allowed =
-    (user.role === 'USER' && conv.userId === user.id) ||
-    ((user.role === 'VENDOR' || user.role === 'STAFF') && conv.shopId === user.shopId) ||
-    (user.role === 'ADMIN' && conv.type === 'VENDOR_ADMIN');
-
-  if (!allowed) return c.json({ error: 'Không có quyền truy cập hội thoại này' }, 403);
+  if (!canAccessConversation(user, conv)) {
+    return c.json({ error: 'Không có quyền truy cập hội thoại này' }, 403);
+  }
 
   const filters = [eq(messages.conversationId, conversationId)];
   if (afterId > 0) {
@@ -220,18 +287,31 @@ chat.get('/conversations/:id/messages', async (c) => {
     .orderBy(asc(messages.id))
     .limit(100);
 
-  // Mark incoming messages as read
-  if (rows.length > 0) {
-    await db
-      .update(messages)
-      .set({ isRead: 1 })
-      .where(
-        and(
-          eq(messages.conversationId, conversationId),
-          ne(messages.senderId, user.id),
-          eq(messages.isRead, 0)
-        )
-      );
+  // Mark incoming messages as read & reset unread counter atomically
+  const unreadForMe =
+    user.role === 'ADMIN'
+      ? conv.adminUnreadCount
+      : user.role === 'VENDOR' || user.role === 'STAFF'
+        ? conv.vendorUnreadCount
+        : conv.userUnreadCount;
+
+  if (rows.length > 0 || unreadForMe > 0) {
+    await Promise.all([
+      db
+        .update(messages)
+        .set({ isRead: 1 })
+        .where(
+          and(
+            eq(messages.conversationId, conversationId),
+            ne(messages.senderId, user.id),
+            eq(messages.isRead, 0)
+          )
+        ),
+      db
+        .update(conversations)
+        .set(getUnreadResetPatch(user, conv))
+        .where(eq(conversations.id, conversationId)),
+    ]);
   }
 
   return c.json({
@@ -242,11 +322,10 @@ chat.get('/conversations/:id/messages', async (c) => {
   });
 });
 
-// Send message (TEXT, IMAGE, PRODUCT_CARD, ORDER_CARD, PLAN_CARD)
-chat.post('/conversations/:id/messages', async (c) => {
-  const user = c.get('user')!;
-  const conversationId = Number(c.req.param('id'));
-  const body = await c.req.json<{
+async function handleSendMessage(
+  c: any,
+  conversationId: number,
+  body: {
     messageType?:
       | 'TEXT'
       | 'IMAGE'
@@ -259,8 +338,9 @@ chat.post('/conversations/:id/messages', async (c) => {
     content?: string;
     attachmentUrl?: string;
     metadata?: Record<string, unknown>;
-  }>();
-
+  }
+) {
+  const user: AuthUser = c.get('user')!;
   const db = getDb(c.env.DB);
   const [conv] = await db
     .select()
@@ -269,12 +349,9 @@ chat.post('/conversations/:id/messages', async (c) => {
     .limit(1);
 
   if (!conv) return c.json({ error: 'Không tìm thấy hội thoại' }, 404);
-
-  const allowed =
-    (user.role === 'USER' && conv.userId === user.id) ||
-    ((user.role === 'VENDOR' || user.role === 'STAFF') && conv.shopId === user.shopId) ||
-    (user.role === 'ADMIN' && conv.type === 'VENDOR_ADMIN');
-  if (!allowed) return c.json({ error: 'Không có quyền gửi tin nhắn' }, 403);
+  if (!canAccessConversation(user, conv)) {
+    return c.json({ error: 'Không có quyền gửi tin nhắn' }, 403);
+  }
 
   const messageType = body.messageType || 'TEXT';
   const content = body.content?.trim() || '';
@@ -308,10 +385,49 @@ chat.post('/conversations/:id/messages', async (c) => {
               ? `[Gói dịch vụ] ${String(body.metadata?.name || '')}`
               : content;
 
-  await db
-    .update(conversations)
-    .set({ lastMessageText: preview.slice(0, 120), lastMessageAt: now })
-    .where(eq(conversations.id, conversationId));
+  // Atomic unread counter increment for the recipient role
+  if (conv.type === 'VENDOR_ADMIN') {
+    if (user.role === 'ADMIN') {
+      await db
+        .update(conversations)
+        .set({
+          lastMessageText: preview.slice(0, 120),
+          lastMessageAt: now,
+          vendorUnreadCount: sql`${conversations.vendorUnreadCount} + 1`,
+        })
+        .where(eq(conversations.id, conversationId));
+    } else {
+      await db
+        .update(conversations)
+        .set({
+          lastMessageText: preview.slice(0, 120),
+          lastMessageAt: now,
+          adminUnreadCount: sql`${conversations.adminUnreadCount} + 1`,
+        })
+        .where(eq(conversations.id, conversationId));
+    }
+  } else {
+    // USER_VENDOR
+    if (user.role === 'VENDOR' || user.role === 'STAFF') {
+      await db
+        .update(conversations)
+        .set({
+          lastMessageText: preview.slice(0, 120),
+          lastMessageAt: now,
+          userUnreadCount: sql`${conversations.userUnreadCount} + 1`,
+        })
+        .where(eq(conversations.id, conversationId));
+    } else {
+      await db
+        .update(conversations)
+        .set({
+          lastMessageText: preview.slice(0, 120),
+          lastMessageAt: now,
+          vendorUnreadCount: sql`${conversations.vendorUnreadCount} + 1`,
+        })
+        .where(eq(conversations.id, conversationId));
+    }
+  }
 
   return c.json(
     {
@@ -322,6 +438,21 @@ chat.post('/conversations/:id/messages', async (c) => {
     },
     201
   );
+}
+
+// Send message (REST route)
+chat.post('/conversations/:id/messages', async (c) => {
+  const conversationId = Number(c.req.param('id'));
+  const body = await c.req.json();
+  return handleSendMessage(c, conversationId, body);
+});
+
+// Alias POST /api/chat/messages (accepts conversationId in body)
+chat.post('/messages', async (c) => {
+  const body = await c.req.json();
+  const conversationId = Number(body.conversationId || body.conversation_id);
+  if (!conversationId) return c.json({ error: 'Thiếu conversationId' }, 400);
+  return handleSendMessage(c, conversationId, body);
 });
 
 export default chat;

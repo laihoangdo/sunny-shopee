@@ -22,6 +22,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useLocationArea } from '../../context/LocationContext';
 import { useChat } from '../../context/ChatContext';
+import { useRealtimeNotifications } from '../../context/NotificationContext';
 import { apiFetch } from '../../lib/api';
 import { formatTime, formatVnd } from '../../lib/format';
 import { AdminCommunityPanel, AdminDriversPanel, AdminWebhookCard } from './AdminV2Panels';
@@ -47,6 +48,7 @@ export function AdminPortalPage() {
   const { user, logout } = useAuth();
   const { provinces, districts, wards, refreshLocations } = useLocationArea();
   const { openChatWithAdmin, openChat } = useChat();
+  const { unreadChatCount } = useRealtimeNotifications();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<AdminTab>('dashboard');
@@ -187,9 +189,14 @@ export function AdminPortalPage() {
         <div className="space-y-2">
           <button
             onClick={openChat}
-            className="w-full min-h-[42px] bg-amber-500 hover:bg-amber-600 text-gray-950 font-bold py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full min-h-[42px] bg-amber-500 hover:bg-amber-600 text-gray-950 font-bold py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer relative"
           >
             <MessageCircle className="w-4 h-4" /> Chat Chốt Sale Đại Lý
+            {unreadChatCount > 0 && (
+              <span className="bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full animate-pulse">
+                {unreadChatCount}
+              </span>
+            )}
           </button>
           <div className="flex justify-between text-xs pt-1">
             <Link to="/" className="text-gray-400 hover:text-white">

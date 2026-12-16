@@ -14,6 +14,7 @@ import {
   wards,
 } from '../db';
 import { requireRole } from './middleware';
+import { checkProductQuotaResponse, ensureFreshShopPlan } from './middlewares/planGuard';
 import { getBoundingBox, haversineKm } from '../lib/geo';
 import { calculateBaseSeoScore, slugify } from '../lib/seo';
 import { invalidateWardCache } from '../lib/cache';
@@ -88,8 +89,8 @@ v4.get('/seller/sync/platforms', requireRole('VENDOR'), async (c) => {
   if (!user.shopId) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
   const db = getDb(c.env.DB);
 
-  const [[shop], platforms, logs, [{ cnt }]] = await Promise.all([
-    db.select().from(shops).where(eq(shops.id, user.shopId)).limit(1),
+  const [planState, platforms, logs] = await Promise.all([
+    ensureFreshShopPlan(db, user.shopId),
     db.select().from(marketPlatforms),
     db
       .select()
@@ -97,20 +98,20 @@ v4.get('/seller/sync/platforms', requireRole('VENDOR'), async (c) => {
       .where(eq(marketSyncLogs.shopId, user.shopId))
       .orderBy(desc(marketSyncLogs.createdAt))
       .limit(20),
-    db
-      .select({ cnt: sql<number>`COUNT(*)` })
-      .from(products)
-      .where(eq(products.shopId, user.shopId)),
   ]);
 
+  if (!planState) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
+
   return c.json({
-    shop,
+    shop: planState.shop,
     platforms,
     logs,
     quota: {
-      used: Number(cnt || 0),
-      max: shop?.maxProducts ?? 10,
-      packageTier: shop?.packageTier ?? 0,
+      used: planState.currentProductCount,
+      max: planState.shop.maxProducts,
+      packageTier: planState.shop.packageTier,
+      planName: planState.plan?.name || 'Gói Cơ bản',
+      planExpiresAt: planState.shop.planExpiresAt,
     },
   });
 });
@@ -206,26 +207,22 @@ v4.post('/seller/sync/parse-links', requireRole('VENDOR'), async (c) => {
   const { platformCode, urls } = await c.req.json<{ platformCode: string; urls: string[] }>();
 
   const db = getDb(c.env.DB);
-  const [[shop], [platform]] = await Promise.all([
-    db.select().from(shops).where(eq(shops.id, user.shopId)).limit(1),
+  const [planState, [platform]] = await Promise.all([
+    ensureFreshShopPlan(db, user.shopId),
     db
       .select()
       .from(marketPlatforms)
       .where(eq(marketPlatforms.code, platformCode as any))
       .limit(1),
   ]);
+  const shop = planState?.shop;
 
   if (!platform || !platform.isEnabled) {
     return c.json({ error: 'Nền tảng này đang bảo trì hoặc bị tắt bởi Quản trị viên.' }, 403);
   }
   if (platform.requiresProPlan && (shop?.packageTier || 0) < 1) {
-    return c.json(
-      {
-        error: `Đồng bộ từ ${platform.name} yêu cầu Gói Tạp Hóa Pro hoặc Độc Quyền Xã. Vui lòng nâng cấp!`,
-        code: 'PRO_REQUIRED',
-      },
-      403
-    );
+    const msg = `Đồng bộ từ ${platform.name} yêu cầu Gói Tạp Hóa Pro hoặc Độc Quyền Xã. Vui lòng nâng cấp!`;
+    return c.json({ error: msg, message: msg, code: 'PRO_REQUIRED' }, 403);
   }
 
   const cleanUrls = (urls || [])
@@ -274,23 +271,22 @@ v4.post('/seller/sync/import-csv', requireRole('VENDOR'), async (c) => {
   const { platformCode, csvText } = await c.req.json<{ platformCode: string; csvText: string }>();
 
   const db = getDb(c.env.DB);
-  const [[shop], [platform]] = await Promise.all([
-    db.select().from(shops).where(eq(shops.id, user.shopId)).limit(1),
+  const [planState, [platform]] = await Promise.all([
+    ensureFreshShopPlan(db, user.shopId),
     db
       .select()
       .from(marketPlatforms)
       .where(eq(marketPlatforms.code, platformCode as any))
       .limit(1),
   ]);
+  const shop = planState?.shop;
 
   if (!platform || !platform.isEnabled) {
     return c.json({ error: 'Nền tảng này đang bảo trì bởi Quản trị viên.' }, 403);
   }
   if (platform.requiresProPlan && (shop?.packageTier || 0) < 1) {
-    return c.json(
-      { error: `Import CSV từ ${platform.name} yêu cầu Gói Pro/VIP.`, code: 'PRO_REQUIRED' },
-      403
-    );
+    const msg = `Import CSV từ ${platform.name} yêu cầu Gói Pro/VIP.`;
+    return c.json({ error: msg, message: msg, code: 'PRO_REQUIRED' }, 403);
   }
 
   const lines = (csvText || '')
@@ -366,15 +362,25 @@ v4.post('/seller/sync/confirm', requireRole('VENDOR'), async (c) => {
   }>();
 
   const db = getDb(c.env.DB);
-  const [[shop], [{ cnt }]] = await Promise.all([
-    db.select().from(shops).where(eq(shops.id, user.shopId)).limit(1),
+  const [planState, [platform]] = await Promise.all([
+    ensureFreshShopPlan(db, user.shopId),
     db
-      .select({ cnt: sql<number>`COUNT(*)` })
-      .from(products)
-      .where(eq(products.shopId, user.shopId)),
+      .select()
+      .from(marketPlatforms)
+      .where(eq(marketPlatforms.code, platformCode as any))
+      .limit(1),
   ]);
 
-  if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
+  if (!planState) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
+  const { shop } = planState;
+
+  if (platform && !platform.isEnabled) {
+    return c.json({ error: 'Nền tảng này đang bảo trì bởi Quản trị viên.' }, 403);
+  }
+  if (platform && platform.requiresProPlan && shop.packageTier < 1) {
+    const msg = `Đồng bộ từ ${platform.name} yêu cầu Gói Tạp Hóa Pro hoặc VIP.`;
+    return c.json({ error: msg, message: msg, code: 'PRO_REQUIRED' }, 403);
+  }
   if (!shop.legalAcceptedAt) {
     return c.json(
       { error: 'Vui lòng xác nhận Cam kết Pháp lý tại Dashboard Đại lý trước khi đăng sản phẩm.' },
@@ -382,16 +388,8 @@ v4.post('/seller/sync/confirm', requireRole('VENDOR'), async (c) => {
     );
   }
 
-  const currentCount = Number(cnt || 0);
-  if (shop.maxProducts !== -1 && currentCount + items.length > shop.maxProducts) {
-    return c.json(
-      {
-        error: `Vượt quá giới hạn ${shop.maxProducts} sản phẩm của gói hiện tại (đang có ${currentCount}, muốn thêm ${items.length}). Vui lòng nâng cấp gói!`,
-        code: 'QUOTA_EXCEEDED',
-      },
-      403
-    );
-  }
+  const quotaErr = checkProductQuotaResponse(c, planState, items.length);
+  if (quotaErr) return quotaErr;
 
   const now = Date.now();
   let importedCount = 0;

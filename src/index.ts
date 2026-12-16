@@ -17,8 +17,10 @@ import v2 from './api/v2';
 import v3 from './api/v3';
 import v4 from './api/v4';
 import userApi from './api/user';
+import shopeeApi from './api/shopee';
 import { carts, getDb, groupBuys, products, shops, subscriptionPlans } from './db';
 import { calculateBaseSeoScore } from './lib/seo';
+import { runShopeeCronSync } from './api/services/shopeeOpenApi';
 
 const app = new Hono<AppEnv>();
 
@@ -51,6 +53,7 @@ app.route('/api/admin', admin);
 app.route('/api/chat', chat);
 app.route('/api/webhooks', webhooks);
 app.route('/api/user', userApi);
+app.route('/api', shopeeApi);
 app.route('/api', v2);
 app.route('/api', v3);
 app.route('/api', v4);
@@ -154,7 +157,13 @@ async function runScheduledCleanup(env: Bindings) {
 
 export default {
   fetch: app.fetch,
-  async scheduled(_event: ScheduledEvent, env: Bindings, ctx: ExecutionContext) {
-    ctx.waitUntil(runScheduledCleanup(env));
+  async scheduled(event: ScheduledEvent, env: Bindings, ctx: ExecutionContext) {
+    const db = getDb(env.DB);
+    // Every 4h cron refreshes Shopee OAuth tokens & syncs auto_sync_stock products
+    ctx.waitUntil(runShopeeCronSync(db).catch(() => {}));
+    // Nightly 03:00 VN cron (or manual trigger) runs full plan/boost/groupBuy/cart cleanup
+    if (!event.cron || event.cron === '0 20 * * *') {
+      ctx.waitUntil(runScheduledCleanup(env));
+    }
   },
 };

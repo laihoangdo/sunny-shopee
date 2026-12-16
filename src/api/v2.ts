@@ -26,6 +26,11 @@ import {
   wholesaleProducts,
 } from '../db';
 import { requireAuth, requireRole } from './middleware';
+import {
+  atomicDeductBroadcastCredit,
+  checkStaffQuotaResponse,
+  ensureFreshShopPlan,
+} from './middlewares/planGuard';
 import { hashPassword } from '../lib/crypto';
 import { buildVietQrUrl } from '../lib/seo';
 import { invalidateWardCache } from '../lib/cache';
@@ -58,18 +63,179 @@ v2.post('/notifications/read-all', requireAuth, async (c) => {
   return c.json({ ok: true });
 });
 
+// Lightweight Global Unread Summary for 4-second Polling (D1 Free Tier Optimized)
+v2.get('/notifications/unread-summary', requireAuth, async (c) => {
+  const user = c.get('user')!;
+  const db = getDb(c.env.DB);
+
+  // 1. Unread system notifications count
+  const [sysRow] = await db
+    .select({ cnt: sql<number>`COUNT(*)` })
+    .from(notifications)
+    .where(and(eq(notifications.userId, user.id), eq(notifications.isRead, 0)));
+  const unreadSystemCount = Number(sysRow?.cnt || 0);
+
+  // 2. Atomic unread chat count + top unread conversation
+  let unreadChatCount = 0;
+  let topUnreadConv: { id: number; type: string; shopName: string; buyerName: string | null } | null = null;
+
+  if (user.role === 'ADMIN') {
+    const [sumRow] = await db
+      .select({ total: sql<number>`COALESCE(SUM(${conversations.adminUnreadCount}), 0)` })
+      .from(conversations)
+      .where(eq(conversations.type, 'VENDOR_ADMIN'));
+    unreadChatCount = Number(sumRow?.total || 0);
+
+    if (unreadChatCount > 0) {
+      const [conv] = await db
+        .select({
+          id: conversations.id,
+          type: conversations.type,
+          shopName: shops.name,
+          buyerName: users.fullName,
+        })
+        .from(conversations)
+        .innerJoin(shops, eq(conversations.shopId, shops.id))
+        .leftJoin(users, eq(conversations.userId, users.id))
+        .where(and(eq(conversations.type, 'VENDOR_ADMIN'), gt(conversations.adminUnreadCount, 0)))
+        .orderBy(desc(conversations.lastMessageAt))
+        .limit(1);
+      topUnreadConv = conv || null;
+    }
+  } else if ((user.role === 'VENDOR' || user.role === 'STAFF') && user.shopId) {
+    const convFilter =
+      user.role === 'STAFF'
+        ? and(eq(conversations.shopId, user.shopId), eq(conversations.type, 'USER_VENDOR'))
+        : eq(conversations.shopId, user.shopId);
+
+    const [sumRow] = await db
+      .select({ total: sql<number>`COALESCE(SUM(${conversations.vendorUnreadCount}), 0)` })
+      .from(conversations)
+      .where(convFilter);
+    unreadChatCount = Number(sumRow?.total || 0);
+
+    if (unreadChatCount > 0) {
+      const [conv] = await db
+        .select({
+          id: conversations.id,
+          type: conversations.type,
+          shopName: shops.name,
+          buyerName: users.fullName,
+        })
+        .from(conversations)
+        .innerJoin(shops, eq(conversations.shopId, shops.id))
+        .leftJoin(users, eq(conversations.userId, users.id))
+        .where(and(convFilter, gt(conversations.vendorUnreadCount, 0)))
+        .orderBy(desc(conversations.lastMessageAt))
+        .limit(1);
+      topUnreadConv = conv || null;
+    }
+  } else {
+    // USER, DRIVER, SUB_ADMIN
+    const [sumRow] = await db
+      .select({ total: sql<number>`COALESCE(SUM(${conversations.userUnreadCount}), 0)` })
+      .from(conversations)
+      .where(and(eq(conversations.type, 'USER_VENDOR'), eq(conversations.userId, user.id)));
+    unreadChatCount = Number(sumRow?.total || 0);
+
+    if (unreadChatCount > 0) {
+      const [conv] = await db
+        .select({
+          id: conversations.id,
+          type: conversations.type,
+          shopName: shops.name,
+          buyerName: users.fullName,
+        })
+        .from(conversations)
+        .innerJoin(shops, eq(conversations.shopId, shops.id))
+        .leftJoin(users, eq(conversations.userId, users.id))
+        .where(
+          and(
+            eq(conversations.type, 'USER_VENDOR'),
+            eq(conversations.userId, user.id),
+            gt(conversations.userUnreadCount, 0)
+          )
+        )
+        .orderBy(desc(conversations.lastMessageAt))
+        .limit(1);
+      topUnreadConv = conv || null;
+    }
+  }
+
+  let latestMessage: {
+    id: number;
+    sender_name: string;
+    content: string;
+    conversation_id: number;
+    created_at: number;
+  } | null = null;
+
+  if (topUnreadConv) {
+    const [msg] = await db
+      .select({
+        id: messages.id,
+        content: messages.content,
+        messageType: messages.messageType,
+        createdAt: messages.createdAt,
+        senderRole: messages.senderRole,
+        senderName: users.fullName,
+      })
+      .from(messages)
+      .leftJoin(users, eq(messages.senderId, users.id))
+      .where(eq(messages.conversationId, topUnreadConv.id))
+      .orderBy(desc(messages.id))
+      .limit(1);
+
+    if (msg) {
+      const displaySender =
+        msg.senderRole === 'ADMIN'
+          ? 'Hỗ trợ Admin Chợ Xã'
+          : msg.senderRole === 'VENDOR' || msg.senderRole === 'STAFF'
+            ? topUnreadConv.shopName
+            : msg.senderName || topUnreadConv.buyerName || 'Khách hàng';
+
+      const displayContent =
+        msg.content?.trim() ||
+        (msg.messageType === 'IMAGE'
+          ? '[Đã gửi hình ảnh]'
+          : msg.messageType === 'VOICE'
+            ? '[Đã gửi tin nhắn thoại]'
+            : msg.messageType === 'DRAFT_ORDER'
+              ? '[Đã gửi đơn hàng nháp]'
+              : '[Tin nhắn mới]');
+
+      latestMessage = {
+        id: msg.id,
+        sender_name: displaySender,
+        content: displayContent.slice(0, 120),
+        conversation_id: topUnreadConv.id,
+        created_at: msg.createdAt,
+      };
+    }
+  }
+
+  return c.json({
+    unread_chat_count: unreadChatCount,
+    unread_system_count: unreadSystemCount,
+    latest_message: latestMessage,
+  });
+});
+
 v2.post('/seller/broadcast', requireRole('VENDOR'), async (c) => {
   const user = c.get('user')!;
   const db = getDb(c.env.DB);
   if (!user.shopId) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
 
-  const [shop] = await db.select().from(shops).where(eq(shops.id, user.shopId)).limit(1);
-  if (!shop) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
+  const planState = await ensureFreshShopPlan(db, user.shopId);
+  if (!planState) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
+  const { shop } = planState;
+
   if (shop.broadcastCredits < 1) {
-    return c.json(
-      { error: 'Bạn đã hết lượt Thông báo đẩy toàn Xã. Vui lòng mua thêm gói Broadcast!' },
-      400
-    );
+    const msg =
+      shop.packageTier === 0
+        ? 'Gói Cơ bản (Free) có 0 lượt Thông báo đẩy toàn Xã. Vui lòng nâng cấp Gói Pro/VIP hoặc mua thêm lượt Broadcast!'
+        : 'Bạn đã hết lượt Thông báo đẩy toàn Xã. Vui lòng mua thêm gói Broadcast!';
+    return c.json({ code: 'BROADCAST_QUOTA_EXCEEDED', message: msg, error: msg }, 403);
   }
 
   const body = await c.req.json<{
@@ -81,6 +247,12 @@ v2.post('/seller/broadcast', requireRole('VENDOR'), async (c) => {
   }>();
   if (!body.title?.trim() || !body.body?.trim()) {
     return c.json({ error: 'Vui lòng nhập tiêu đề và nội dung thông báo' }, 400);
+  }
+
+  const deduct = await atomicDeductBroadcastCredit(db, shop.id);
+  if (!deduct.ok) {
+    const msg = 'Bạn đã hết lượt Thông báo đẩy toàn Xã. Vui lòng nâng cấp gói hoặc mua thêm!';
+    return c.json({ code: 'BROADCAST_QUOTA_EXCEEDED', message: msg, error: msg }, 403);
   }
 
   const targetUsers = await db
@@ -107,15 +279,10 @@ v2.post('/seller/broadcast', requireRole('VENDOR'), async (c) => {
     });
   }
 
-  await db
-    .update(shops)
-    .set({ broadcastCredits: shop.broadcastCredits - 1 })
-    .where(eq(shops.id, shop.id));
-
   return c.json({
     ok: true,
     sentCount: targetUsers.length,
-    remainingBroadcastCredits: shop.broadcastCredits - 1,
+    remainingBroadcastCredits: deduct.remaining,
   });
 });
 
@@ -320,8 +487,9 @@ v2.patch('/b2b/orders/:id/status', requireRole('ADMIN'), async (c) => {
 // =========================================================================
 v2.get('/seller/staffs', requireRole('VENDOR'), async (c) => {
   const user = c.get('user')!;
-  if (!user.shopId) return c.json({ staffs: [] });
+  if (!user.shopId) return c.json({ staffs: [], maxStaff: 0 });
   const db = getDb(c.env.DB);
+  const planState = await ensureFreshShopPlan(db, user.shopId);
   const rows = await db
     .select({
       id: shopStaffs.id,
@@ -337,6 +505,9 @@ v2.get('/seller/staffs', requireRole('VENDOR'), async (c) => {
     .where(eq(shopStaffs.shopId, user.shopId));
   return c.json({
     staffs: rows.map((r) => ({ ...r, permissions: JSON.parse(r.permissionsJson || '[]') })),
+    maxStaff: planState?.maxStaff ?? 0,
+    planName: planState?.plan?.name || 'Gói Cơ bản',
+    packageTier: planState?.shop.packageTier ?? 0,
   });
 });
 
@@ -344,18 +515,12 @@ v2.post('/seller/staffs', requireRole('VENDOR'), async (c) => {
   const user = c.get('user')!;
   if (!user.shopId) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
   const db = getDb(c.env.DB);
-  const [shop] = await db.select().from(shops).where(eq(shops.id, user.shopId)).limit(1);
-  if (!shop || shop.packageTier < 1) {
-    return c.json({ error: 'Tính năng Nhân viên phụ chỉ dành cho Gói Pro hoặc Độc Quyền Xã!' }, 403);
-  }
+  const planState = await ensureFreshShopPlan(db, user.shopId);
+  if (!planState) return c.json({ error: 'Không tìm thấy cửa hàng' }, 404);
+  const { shop } = planState;
 
-  const existingStaffs = await db
-    .select()
-    .from(shopStaffs)
-    .where(eq(shopStaffs.shopId, shop.id));
-  if (existingStaffs.length >= 3) {
-    return c.json({ error: 'Mỗi cửa hàng chỉ được tạo tối đa 3 tài khoản nhân viên.' }, 400);
-  }
+  const staffErr = await checkStaffQuotaResponse(c, db, planState);
+  if (staffErr) return staffErr;
 
   const { email, password, fullName, phone, permissions } = await c.req.json<{
     email: string;
@@ -469,7 +634,11 @@ v2.post('/chat/draft-order', requireRole('VENDOR', 'STAFF'), async (c) => {
 
   await db
     .update(conversations)
-    .set({ lastMessageText: `[Đơn hàng nháp] ${totalAmount.toLocaleString('vi-VN')}đ`, lastMessageAt: now })
+    .set({
+      lastMessageText: `[Đơn hàng nháp] ${totalAmount.toLocaleString('vi-VN')}đ`,
+      lastMessageAt: now,
+      userUnreadCount: sql`${conversations.userUnreadCount} + 1`,
+    })
     .where(eq(conversations.id, conversationId));
 
   return c.json({ message: { ...msg, metadata } }, 201);
@@ -724,7 +893,11 @@ v2.post('/seller/debts/remind', requireRole('VENDOR'), async (c) => {
 
   await db
     .update(conversations)
-    .set({ lastMessageText: `[Nhắc nợ VietQR] ${totalDebt.toLocaleString('vi-VN')}đ`, lastMessageAt: now })
+    .set({
+      lastMessageText: `[Nhắc nợ VietQR] ${totalDebt.toLocaleString('vi-VN')}đ`,
+      lastMessageAt: now,
+      userUnreadCount: sql`${conversations.userUnreadCount} + 1`,
+    })
     .where(eq(conversations.id, conv.id));
 
   return c.json({ ok: true, totalDebt, vietQrUrl });

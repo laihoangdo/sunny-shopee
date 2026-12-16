@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { LocationProvider } from './context/LocationContext';
 import { CartProvider } from './context/CartContext';
 import { ChatProvider } from './context/ChatContext';
+import { GlobalNotificationProvider } from './context/NotificationContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ChatDrawer } from './components/ChatDrawer';
 import { LoginPage } from './pages/LoginPage';
@@ -21,6 +22,7 @@ import { DriverPortalPage } from './pages/driver/DriverPortalPage';
 import { PartnerPortalPage } from './pages/partner/PartnerPortalPage';
 import { QrPosterPage } from './pages/seller/QrPosterPage';
 import { MultiMarketSyncPage } from './pages/seller/MultiMarketSyncPage';
+import { ShopeeOAuthConsentPage } from './pages/seller/ShopeeOAuthConsentPage';
 import { ServicesPage } from './pages/services/ServicesPage';
 import { AccountPage } from './pages/account/AccountPage';
 
@@ -31,9 +33,11 @@ export function App() {
         <LocationProvider>
           <CartProvider>
             <ChatProvider>
-              <Routes>
-                {/* Public & Buyer Routes */}
-                <Route path="/login" element={<LoginPage />} />
+              <GlobalNotificationProvider>
+                <Routes>
+                  {/* Public & Buyer Routes */}
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/shopee-oauth-demo" element={<ShopeeOAuthConsentPage />} />
                 <Route path="/" element={<HomePage />} />
                 <Route path="/product/:id" element={<ProductDetailPage />} />
                 <Route path="/shop/:id" element={<ShopPage />} />
@@ -145,9 +149,10 @@ export function App() {
                 />
 
                 <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+                </Routes>
 
-              <ChatDrawer />
+                <ChatDrawer />
+              </GlobalNotificationProvider>
             </ChatProvider>
           </CartProvider>
         </LocationProvider>

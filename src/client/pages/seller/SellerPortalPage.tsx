@@ -26,16 +26,20 @@ import {
   ScanBarcode,
   Bike,
   Bus,
+  Copy,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLocationArea } from '../../context/LocationContext';
 import { useChat } from '../../context/ChatContext';
+import { useRealtimeNotifications } from '../../context/NotificationContext';
 import { apiFetch, uploadImageToR2 } from '../../lib/api';
 import { formatTime, formatVnd, ORDER_STATUS_META } from '../../lib/format';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
 import { ResponsiveShell } from '../../components/ResponsiveShell';
 import { ResponsiveDataList } from '../../components/ResponsiveDataList';
 import { ResponsiveModal } from '../../components/ResponsiveModal';
+import { UpgradePlanModal } from '../../components/UpgradePlanModal';
 import {
   SellerCreditBookPanel,
   SellerMarketingV2Panel,
@@ -57,13 +61,23 @@ export function SellerPortalPage() {
   const { user, logout } = useAuth();
   const { provinces, districts, wards } = useLocationArea();
   const { openChatWithAdmin, openChat } = useChat();
+  const { unreadChatCount } = useRealtimeNotifications();
   const navigate = useNavigate();
 
   const isStaff = user?.role === 'STAFF';
   const [tab, setTab] = useState<SellerTab>(isStaff ? 'orders' : 'dashboard');
   const [dash, setDash] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
-  const [quota, setQuota] = useState({ used: 0, max: 10, boostCredits: 0 });
+  const [quota, setQuota] = useState<any>({
+    used: 0,
+    max: 10,
+    boostCredits: 0,
+    planName: 'Gói Cơ bản',
+    packageTier: 0,
+  });
+  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; message?: string }>({
+    open: false,
+  });
   const [categories, setCategories] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [planData, setPlanData] = useState<any>(null);
@@ -166,13 +180,39 @@ export function SellerPortalPage() {
       });
       loadAll();
     } catch (err: any) {
-      if (err?.code === 'QUOTA_EXCEEDED') {
-        alert(err.message);
+      if (err?.code === 'PLAN_QUOTA_EXCEEDED' || err?.code === 'QUOTA_EXCEEDED') {
         setShowProdModal(false);
-        setTab('monetization');
+        setUpgradeModal({ open: true, message: err.message });
       } else {
         alert(err?.message || 'Lỗi tạo sản phẩm');
       }
+    }
+  };
+
+  const handleDuplicateProduct = async (productId: number) => {
+    try {
+      await apiFetch(`/api/seller/products/${productId}/duplicate`, { method: 'POST' });
+      alert('Đã nhân bản sản phẩm thành công!');
+      loadAll();
+    } catch (err: any) {
+      if (err?.code === 'PLAN_QUOTA_EXCEEDED') {
+        setUpgradeModal({ open: true, message: err.message });
+      } else {
+        alert(err?.message || 'Không thể nhân bản sản phẩm');
+      }
+    }
+  };
+
+  const handleSyncSingleShopeeStock = async (productId: number) => {
+    try {
+      await apiFetch('/api/seller/shopee/sync-stock', {
+        method: 'POST',
+        body: JSON.stringify({ productId }),
+      });
+      alert('✅ Đã đồng bộ tồn kho & giá mới nhất từ Shopee!');
+      loadAll();
+    } catch (err: any) {
+      alert(err?.message || 'Lỗi đồng bộ kho Shopee');
     }
   };
 
@@ -185,8 +225,12 @@ export function SellerPortalPage() {
       alert(`Đã Đẩy Top SEO thành công (${duration === '7d' ? '7 ngày' : '24 giờ'})!`);
       loadAll();
     } catch (err: any) {
-      alert(err?.message || 'Không thể Đẩy Top');
-      setTab('monetization');
+      if (err?.code === 'INSUFFICIENT_BOOST_CREDITS') {
+        setUpgradeModal({ open: true, message: err.message });
+      } else {
+        alert(err?.message || 'Không thể Đẩy Top');
+        setTab('monetization');
+      }
     }
   };
 
@@ -196,12 +240,20 @@ export function SellerPortalPage() {
       String(Math.round(product.price * 0.85))
     );
     if (!raw) return;
-    await apiFetch(`/api/seller/products/${product.id}/flash-sale`, {
-      method: 'POST',
-      body: JSON.stringify({ flashSalePrice: Number(raw), hours: 24 }),
-    });
-    alert('Đã đăng ký Flash Sale 24h thành công!');
-    loadAll();
+    try {
+      await apiFetch(`/api/seller/products/${product.id}/flash-sale`, {
+        method: 'POST',
+        body: JSON.stringify({ flashSalePrice: Number(raw), hours: 24 }),
+      });
+      alert('Đã đăng ký Flash Sale 24h thành công!');
+      loadAll();
+    } catch (err: any) {
+      if (err?.code === 'FLASH_SALE_PLAN_REQUIRED') {
+        setUpgradeModal({ open: true, message: err.message });
+      } else {
+        alert(err?.message || 'Không thể đăng ký Flash Sale');
+      }
+    }
   };
 
   const createVietQrTx = async (payload: Record<string, any>) => {
@@ -314,6 +366,11 @@ export function SellerPortalPage() {
               className="w-full min-h-[42px] border border-gray-200 hover:bg-gray-50 px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <MessageCircle className="w-4 h-4 text-orange-500" /> Chat Với Khách Hàng
+              {unreadChatCount > 0 && (
+                <span className="bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full animate-pulse">
+                  {unreadChatCount}
+                </span>
+              )}
             </button>
             <div className="flex items-center justify-between pt-1 text-xs">
               <Link to="/" className="text-gray-500 hover:text-[#ee4d2d]">
@@ -360,6 +417,7 @@ export function SellerPortalPage() {
             id: 'chat',
             label: 'Chat & Gói',
             icon: MessageCircle,
+            badgeCount: unreadChatCount,
             onClick: () => openChat(),
           },
         ]}
@@ -464,21 +522,69 @@ export function SellerPortalPage() {
         {/* TAB 2: PRODUCTS & SEO BOOST */}
         {tab === 'products' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-xl font-bold">Quản Lý Sản Phẩm & Đẩy Top SEO</h1>
-                <p className="text-xs text-gray-500">
-                  Quota: {quota.used}/{quota.max === -1 ? '∞' : quota.max} sản phẩm • Còn{' '}
-                  <strong className="text-[#ee4d2d]">{quota.boostCredits}</strong> lượt Đẩy Top SEO
-                </p>
-              </div>
-              <button
-                onClick={() => setShowProdModal(true)}
-                className="bg-[#ee4d2d] hover:bg-[#d73211] text-white px-4 py-2 rounded text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" /> Đăng Sản Phẩm Mới
-              </button>
-            </div>
+            {/* Strict Plan Quota Progress Bar */}
+            {(() => {
+              const isFull = quota.max !== -1 && quota.used >= quota.max;
+              const pct =
+                quota.max === -1
+                  ? 15
+                  : Math.min(100, Math.round((quota.used / Math.max(1, quota.max)) * 100));
+              return (
+                <div
+                  className={`rounded-xl p-4 shadow-xs border ${
+                    isFull ? 'bg-red-50 border-red-300' : 'bg-white border-gray-200'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h1 className="text-lg sm:text-xl font-bold text-gray-900">
+                        Quản Lý Sản Phẩm &amp; Đẩy Top SEO
+                      </h1>
+                      <p className="text-xs text-gray-600 mt-0.5">
+                        Đã đăng:{' '}
+                        <strong className={isFull ? 'text-red-600' : 'text-[#ee4d2d]'}>
+                          {quota.used} / {quota.max === -1 ? 'Không giới hạn' : quota.max} sản phẩm
+                        </strong>{' '}
+                        ({quota.planName || 'Gói Cơ bản'}) • Còn{' '}
+                        <strong className="text-[#ee4d2d]">{quota.boostCredits}</strong> lượt Đẩy Top SEO
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {isFull ? (
+                        <button
+                          onClick={() =>
+                            setUpgradeModal({
+                              open: true,
+                              message: `Bạn đã đạt giới hạn tối đa ${quota.max} sản phẩm của ${quota.planName || 'gói hiện tại'}. Vui lòng nâng cấp gói để đăng thêm!`,
+                            })
+                          }
+                          className="min-h-[40px] bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Crown className="w-4 h-4" /> Đạt giới hạn — Nâng Cấp Gói
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setShowProdModal(true)}
+                          className="min-h-[40px] bg-[#ee4d2d] hover:bg-[#d73211] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" /> Đăng Sản Phẩm Mới
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {quota.max !== -1 && (
+                    <div className="mt-2.5 h-2 bg-gray-200 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all ${
+                          pct >= 100 ? 'bg-red-600' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <ResponsiveDataList
               items={products}
@@ -535,6 +641,22 @@ export function SellerPortalPage() {
                         className="border border-[#ee4d2d] text-[#ee4d2d] px-2 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
                       >
                         <Zap className="w-3 h-3" /> Flash
+                      </button>
+                      {p.externalPlatform === 'SHOPEE' && (
+                        <button
+                          onClick={() => handleSyncSingleShopeeStock(p.id)}
+                          className="border border-indigo-500 text-indigo-700 px-2 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Đồng bộ tồn kho & giá từ Shopee"
+                        >
+                          <RefreshCw className="w-3 h-3" /> Kho SP
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleDuplicateProduct(p.id)}
+                        className="p-1 text-gray-500 hover:text-indigo-600 cursor-pointer"
+                        title="Nhân bản sản phẩm"
+                      >
+                        <Copy className="w-4 h-4" />
                       </button>
                       <button
                         onClick={async () => {
@@ -1339,6 +1461,15 @@ export function SellerPortalPage() {
           }}
         />
       )}
+
+      <UpgradePlanModal
+        open={upgradeModal.open}
+        onClose={() => setUpgradeModal({ open: false })}
+        reasonMessage={upgradeModal.message}
+        currentUsed={quota.used}
+        currentLimit={quota.max}
+        onSuccess={() => loadAll()}
+      />
     </>
   );
 }

@@ -15,6 +15,7 @@ import {
   reviews,
   shopCreditCustomers,
   shopLoyalty,
+  shopMarketplaceConnections,
   shops,
   users,
   vouchers,
@@ -22,6 +23,7 @@ import {
 } from '../db';
 import { requireAuth } from './middleware';
 import { buildVietQrUrl, calculateBaseSeoScore } from '../lib/seo';
+import { getShopeePlatformAndConfig, pushShopeeStockUpdate } from './services/shopeeOpenApi';
 
 const ordersApi = new Hono<AppEnv>();
 ordersApi.use('*', requireAuth);
@@ -188,6 +190,7 @@ ordersApi.post('/checkout', async (c) => {
         unitPrice,
         quantity: r.quantity,
         product: r.product,
+        variant: r.variant,
       };
     });
 
@@ -338,21 +341,67 @@ ordersApi.post('/checkout', async (c) => {
         salesCount: newSales,
       });
 
+      const newStock = Math.max(0, item.product.stock - item.quantity);
       await db
         .update(products)
         .set({
-          stock: Math.max(0, item.product.stock - item.quantity),
+          stock: newStock,
           salesCount: newSales,
           seoScore: newSeoScore,
           updatedAt: now,
         })
         .where(eq(products.id, item.productId));
 
+      let newVariantStock: number | null = null;
       if (item.variantId) {
+        newVariantStock = Math.max(0, (item.variant?.stock ?? item.product.stock) - item.quantity);
         await db
           .update(productVariants)
           .set({ stock: sql`MAX(0, ${productVariants.stock} - ${item.quantity})` })
           .where(eq(productVariants.id, item.variantId));
+      }
+
+      // 2-Way Async Stock Deduction back to Shopee Open Platform (non-blocking via waitUntil)
+      if (item.product.externalPlatform === 'SHOPEE' && item.product.externalItemId) {
+        const externalItemId = item.product.externalItemId;
+        const externalModelId = item.variant?.externalModelId ?? null;
+        const targetStock = newVariantStock !== null ? newVariantStock : newStock;
+        const pushTask = (async () => {
+          try {
+            const [{ platform, config }, [conn]] = await Promise.all([
+              getShopeePlatformAndConfig(db),
+              db
+                .select()
+                .from(shopMarketplaceConnections)
+                .where(
+                  and(
+                    eq(shopMarketplaceConnections.shopId, shopId),
+                    eq(shopMarketplaceConnections.platformCode, 'SHOPEE'),
+                    eq(shopMarketplaceConnections.status, 'CONNECTED'),
+                    eq(shopMarketplaceConnections.autoSyncStock, 1)
+                  )
+                )
+                .limit(1),
+            ]);
+            if (platform?.isEnabled && conn) {
+              await pushShopeeStockUpdate({
+                config,
+                connection: conn,
+                externalItemId,
+                externalModelId,
+                newStock: targetStock,
+              });
+            }
+          } catch {
+            // Best-effort async push to Shopee; never fail local checkout
+          }
+        })();
+
+        try {
+          c.executionCtx.waitUntil(pushTask);
+        } catch {
+          void pushTask;
+        }
       }
     }
 

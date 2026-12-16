@@ -14,31 +14,41 @@ import {
   Coins,
   LogOut,
   Boxes,
+  MessageCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useChat } from '../context/ChatContext';
+import { useRealtimeNotifications } from '../context/NotificationContext';
 import { apiFetch } from '../lib/api';
 import { formatTime } from '../lib/format';
 import { ResponsiveModal } from './ResponsiveModal';
 
 export function MobileBottomBar() {
   const { user, logout } = useAuth();
+  const { openChat } = useChat();
+  const { unreadChatCount, unreadSystemCount, setUnreadSystemCount } = useRealtimeNotifications();
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   const [notifs, setNotifs] = useState<any[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifSheet, setShowNotifSheet] = useState(false);
   const [showAccountSheet, setShowAccountSheet] = useState(false);
 
-  useEffect(() => {
+  const loadNotifs = () => {
     if (!user) return;
     apiFetch<{ notifications: any[]; unreadCount: number }>('/api/notifications')
       .then((res) => {
         setNotifs(res.notifications || []);
-        setUnreadCount(res.unreadCount || 0);
+        setUnreadSystemCount(res.unreadCount || 0);
       })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadNotifs();
   }, [user, pathname]);
+
+  const totalNotifBadge = unreadSystemCount + unreadChatCount;
 
   // Hide on product detail page (which has its own Shopee 3-button bottom action bar)
   if (pathname.startsWith('/product/')) return null;
@@ -83,23 +93,24 @@ export function MobileBottomBar() {
             type="button"
             onClick={async () => {
               if (!user) return navigate('/login');
+              loadNotifs();
               setShowNotifSheet(true);
-              if (unreadCount > 0) {
+              if (unreadSystemCount > 0) {
                 await apiFetch('/api/notifications/read-all', { method: 'POST' }).catch(() => {});
-                setUnreadCount(0);
+                setUnreadSystemCount(0);
               }
             }}
             className="relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-gray-500 cursor-pointer"
           >
             <div className="relative">
               <Bell className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1.5 bg-[#ee4d2d] text-white text-[9px] font-black min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
-                  {unreadCount}
+              {totalNotifBadge > 0 && (
+                <span className="absolute -top-1 -right-1.5 bg-red-600 text-white text-[9px] font-black min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center animate-pulse">
+                  {totalNotifBadge > 99 ? '99+' : totalNotifBadge}
                 </span>
               )}
             </div>
-            <span>Thông báo</span>
+            <span>Chat / TB</span>
           </button>
 
           <button
@@ -118,13 +129,31 @@ export function MobileBottomBar() {
         </div>
       </nav>
 
-      {/* Notifications Bottom Sheet */}
+      {/* Notifications & Chat Bottom Sheet */}
       <ResponsiveModal
         open={showNotifSheet}
         onClose={() => setShowNotifSheet(false)}
-        title="Thông báo & Tin đẩy toàn Xã"
+        title="Tin Nhắn & Thông Báo Toàn Xã"
       >
-        <div className="divide-y">
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => {
+              setShowNotifSheet(false);
+              openChat();
+            }}
+            className="w-full min-h-[48px] bg-orange-50 border border-orange-200 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs font-bold text-[#ee4d2d] cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <MessageCircle className="w-4 h-4" /> Mở Hộp Thư Chat Với Shop / Admin
+            </span>
+            {unreadChatCount > 0 && (
+              <span className="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+                {unreadChatCount} mới
+              </span>
+            )}
+          </button>
+          <div className="divide-y">
           {notifs.length === 0 ? (
             <div className="py-8 text-center text-xs text-gray-400">Chưa có thông báo mới.</div>
           ) : (
@@ -141,6 +170,7 @@ export function MobileBottomBar() {
               </Link>
             ))
           )}
+          </div>
         </div>
       </ResponsiveModal>
 

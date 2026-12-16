@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
+import { useRealtimeNotifications } from '../context/NotificationContext';
 import { apiFetch, uploadAudioToR2, uploadImageToR2 } from '../lib/api';
 import { formatTime, formatVnd } from '../lib/format';
 
@@ -25,6 +26,7 @@ interface ConversationItem {
   type: 'USER_VENDOR' | 'VENDOR_ADMIN';
   shopId: number;
   peerName: string;
+  unreadCount?: number;
   lastMessageText: string;
   lastMessageAt: number;
 }
@@ -50,6 +52,7 @@ interface ChatMessage {
 
 export function ChatDrawer() {
   const { user } = useAuth();
+  const { unreadChatCount, refreshSummary } = useRealtimeNotifications();
   const {
     isOpen,
     activeConversationId,
@@ -132,11 +135,21 @@ export function ChatDrawer() {
     if (!isOpen || !activeConversationId || !user) return;
     lastIdRef.current = 0;
     pollMessages(true);
+    // Explicitly reset unread counter on server & refresh global badge immediately
+    apiFetch(`/api/chat/conversations/${activeConversationId}/read`, { method: 'POST' })
+      .then(() => {
+        setConversations((prev) =>
+          prev.map((c) => (c.id === activeConversationId ? { ...c, unreadCount: 0 } : c))
+        );
+        refreshSummary();
+      })
+      .catch(() => {});
+
     const timer = setInterval(() => {
       pollMessages(false);
     }, 4000);
     return () => clearInterval(timer);
-  }, [isOpen, activeConversationId, user, pollMessages]);
+  }, [isOpen, activeConversationId, user, pollMessages, refreshSummary]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -311,7 +324,14 @@ export function ChatDrawer() {
           onClick={openChat}
           className="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-30 bg-[#ee4d2d] hover:bg-[#d73211] text-white min-h-[46px] px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 font-semibold text-sm transition cursor-pointer"
         >
-          <MessageCircle className="w-5 h-5" />
+          <div className="relative">
+            <MessageCircle className="w-5 h-5" />
+            {unreadChatCount > 0 && (
+              <span className="absolute -top-2 -right-2.5 bg-red-600 ring-2 ring-white text-white text-[10px] font-black min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center animate-pulse">
+                {unreadChatCount > 99 ? '99+' : unreadChatCount}
+              </span>
+            )}
+          </div>
           <span>Chat</span>
         </button>
       )}
@@ -366,13 +386,20 @@ export function ChatDrawer() {
                       conv.id === activeConversationId ? 'bg-white border-l-4 border-l-[#ee4d2d]' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-900 truncate">
-                      {conv.type === 'VENDOR_ADMIN' ? (
-                        <ShieldCheck className="w-3.5 h-3.5 text-[#ee4d2d] shrink-0" />
-                      ) : (
-                        <Store className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                    <div className="flex items-center justify-between gap-1.5 text-xs font-semibold text-gray-900">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {conv.type === 'VENDOR_ADMIN' ? (
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#ee4d2d] shrink-0" />
+                        ) : (
+                          <Store className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                        )}
+                        <span className="truncate">{conv.peerName}</span>
+                      </div>
+                      {(conv.unreadCount || 0) > 0 && (
+                        <span className="bg-red-600 text-white text-[10px] font-black min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shrink-0 animate-pulse">
+                          {conv.unreadCount}
+                        </span>
                       )}
-                      <span className="truncate">{conv.peerName}</span>
                     </div>
                     <div className="text-[11px] text-gray-500 truncate mt-0.5">
                       {conv.lastMessageText || 'Bắt đầu chat...'}

@@ -24,8 +24,8 @@ binding = "CACHE_KV"
 id = "00000000000000000000000000000000"
 
 [triggers]
-# 20:00 UTC = 03:00 AM Vietnam Time (UTC+7)
-crons = ["0 20 * * *"]
+# Every 4 hours: refresh Shopee OAuth tokens & sync stock; 20:00 UTC (03:00 VN): nightly cleanup
+crons = ["0 */4 * * *", "0 20 * * *"]
 
 [vars]
 APP_NAME = "Chợ Xã V2 - Shopee Địa Phương"

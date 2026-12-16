@@ -272,6 +272,10 @@ export const products = sqliteTable(
     seoScore: integer('seo_score').notNull().default(0),
     syncSource: text('sync_source'),
     syncExternalUrl: text('sync_external_url'),
+    externalPlatform: text('external_platform'),
+    externalItemId: text('external_item_id'),
+    lastSyncedAt: integer('last_synced_at'),
+    syncStatus: text('sync_status'),
     isActive: integer('is_active').notNull().default(1),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
@@ -283,6 +287,7 @@ export const products = sqliteTable(
     index('idx_products_shop_id').on(table.shopId),
     index('idx_products_category_id').on(table.categoryId),
     index('idx_products_flash_sale').on(table.isFlashSale),
+    index('idx_products_ext_item').on(table.shopId, table.externalPlatform, table.externalItemId),
   ]
 );
 
@@ -299,6 +304,8 @@ export const productVariants = sqliteTable(
     price: integer('price').notNull(),
     stock: integer('stock').notNull().default(0),
     imageUrl: text('image_url'),
+    externalModelId: text('external_model_id'),
+    lastSyncedAt: integer('last_synced_at'),
   },
   (table) => [index('idx_variants_product_id').on(table.productId)]
 );
@@ -482,6 +489,9 @@ export const conversations = sqliteTable(
       .notNull()
       .references(() => shops.id, { onDelete: 'cascade' }),
     adminId: integer('admin_id').references(() => users.id, { onDelete: 'set null' }),
+    userUnreadCount: integer('user_unread_count').notNull().default(0),
+    vendorUnreadCount: integer('vendor_unread_count').notNull().default(0),
+    adminUnreadCount: integer('admin_unread_count').notNull().default(0),
     lastMessageText: text('last_message_text').default(''),
     lastMessageAt: integer('last_message_at').notNull(),
     createdAt: integer('created_at').notNull(),
@@ -1015,4 +1025,37 @@ export const coinTransactions = sqliteTable(
     createdAt: integer('created_at').notNull(),
   },
   (table) => [index('idx_coin_tx_user_id').on(table.userId)]
+);
+
+// ==================== V6 SHOPEE OPEN PLATFORM OAUTH CONNECTIONS ====================
+
+// 32. SHOP MARKETPLACE CONNECTIONS (OAUTH TOKENS & AUTO STOCK SYNC)
+export const shopMarketplaceConnections = sqliteTable(
+  'shop_marketplace_connections',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    shopId: integer('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    platformCode: text('platform_code', { enum: ['SHOPEE', 'TIKTOK', 'LAZADA'] })
+      .notNull()
+      .default('SHOPEE'),
+    externalShopId: text('external_shop_id').notNull(),
+    externalShopName: text('external_shop_name').notNull().default(''),
+    externalShopUrl: text('external_shop_url').notNull().default(''),
+    accessToken: text('access_token').notNull().default(''),
+    refreshToken: text('refresh_token').notNull().default(''),
+    tokenExpiresAt: integer('token_expires_at').notNull().default(0),
+    autoSyncStock: integer('auto_sync_stock').notNull().default(1),
+    lastSyncedAt: integer('last_synced_at'),
+    status: text('status', { enum: ['CONNECTED', 'EXPIRED', 'DISCONNECTED'] })
+      .notNull()
+      .default('CONNECTED'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_smc_shop_platform').on(table.shopId, table.platformCode),
+    index('idx_smc_status').on(table.status),
+  ]
 );

@@ -18,6 +18,7 @@ async function generateSeedSql() {
   const lines: string[] = [
     '-- Seed data V2 for Chợ Xã Hyper-Local Super Marketplace',
     'PRAGMA foreign_keys = OFF;',
+    'DELETE FROM shop_marketplace_connections;',
     'DELETE FROM coin_transactions;',
     'DELETE FROM user_addresses;',
     'DELETE FROM market_sync_logs;',
@@ -244,7 +245,7 @@ async function generateSeedSql() {
     `INSERT INTO reviews (id, product_id, order_id, user_id, rating, comment, images_json, created_at) VALUES (1, 1, 1, 4, 5, 'Gạo rất thơm dẻo, shipper xã giao siêu nhanh chỉ 15 phút!', '[]', ${now - 2 * day});`
   );
   lines.push(
-    `INSERT INTO conversations (id, type, user_id, shop_id, admin_id, last_message_text, last_message_at, created_at) VALUES (1, 'USER_VENDOR', 4, 1, NULL, 'Dạ gạo ST25 mới về sáng nay luôn ạ, anh đặt em giao liền!', ${now - 3600 * 1000}, ${now - 2 * 3600 * 1000});`
+    `INSERT INTO conversations (id, type, user_id, shop_id, admin_id, user_unread_count, vendor_unread_count, admin_unread_count, last_message_text, last_message_at, created_at) VALUES (1, 'USER_VENDOR', 4, 1, NULL, 1, 0, 0, 'Dạ gạo ST25 mới về sáng nay luôn ạ, anh đặt em giao liền!', ${now - 3600 * 1000}, ${now - 2 * 3600 * 1000});`
   );
   lines.push(
     `INSERT INTO messages (id, conversation_id, sender_id, sender_role, message_type, content, is_read, created_at) VALUES (1, 1, 4, 'USER', 'TEXT', 'Chị ơi gạo ST25 hôm nay có hàng mới không ạ?', 1, ${now - 2 * 3600 * 1000});`
@@ -356,7 +357,7 @@ async function generateSeedSql() {
 
   // ==================== V4 SEED DATA (MULTI-MARKET PLATFORMS) ====================
   lines.push(
-    `INSERT INTO market_platforms (id, code, name, icon_url, is_enabled, requires_pro_plan, sync_mode, api_config_json, updated_at) VALUES (1, 'SHOPEE', 'Shopee Việt Nam', '🟠', 1, 0, 'LINK_PARSER', '{}', ${now});`
+    `INSERT INTO market_platforms (id, code, name, icon_url, is_enabled, requires_pro_plan, sync_mode, api_config_json, updated_at) VALUES (1, 'SHOPEE', 'Shopee Việt Nam', '🟠', 1, 0, 'OFFICIAL_API', '{"SHOPEE_PARTNER_ID":"","SHOPEE_PARTNER_KEY":"","SHOPEE_ENV":"MOCK_DEMO"}', ${now});`
   );
   lines.push(
     `INSERT INTO market_platforms (id, code, name, icon_url, is_enabled, requires_pro_plan, sync_mode, api_config_json, updated_at) VALUES (2, 'TIKTOK', 'TikTok Shop', '⚫', 1, 1, 'LINK_PARSER', '{}', ${now});`
