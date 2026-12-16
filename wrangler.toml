@@ -29,8 +29,14 @@ crons = ["0 */4 * * *", "0 20 * * *"]
 
 [vars]
 APP_NAME = "Chợ Xã V2 - Shopee Địa Phương"
+APP_URL = "http://localhost:5173"
 JWT_SECRET = "change-me-in-production-via-wrangler-secret-put-JWT_SECRET"
 PAYMENT_WEBHOOK_SECRET = "choxa-sepay-webhook-secret-2026"
 ADMIN_BANK_ID = "MB"
 ADMIN_BANK_ACCOUNT = "0988886666"
 ADMIN_BANK_NAME = "CONG TY TNHH CHO XA VIET NAM"
+# Social OAuth 2.0 (set real values in .dev.vars locally or via `wrangler secret put` in production)
+GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_SECRET = ""
+FACEBOOK_APP_ID = ""
+FACEBOOK_APP_SECRET = ""

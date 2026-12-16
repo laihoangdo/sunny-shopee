@@ -1,16 +1,35 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Store, User, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocationArea } from '../context/LocationContext';
 import { ThemeToggle } from '../components/ThemeToggle';
 
-export function LoginPage() {
+function getOAuthErrorMessage(code: string | null, provider: string | null): string {
+  if (!code) return '';
+  if (code === 'oauth_cancelled') {
+    return 'Bạn đã hủy ủy quyền đăng nhập bằng Google / Facebook.';
+  }
+  if (code === 'oauth_state_invalid') {
+    return 'Phiên xác thực OAuth đã hết hạn hoặc không hợp lệ. Vui lòng thử đăng nhập lại!';
+  }
+  if (code === 'oauth_not_configured') {
+    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+    return `Chưa cấu hình khóa OAuth cho ${label} trên máy chủ (GOOGLE_CLIENT_ID / FACEBOOK_APP_ID). Vui lòng thiết lập biến môi trường hoặc dùng đăng nhập Email.`;
+  }
+  if (code === 'account_locked') {
+    return 'Tài khoản của bạn đang bị khóa. Vui lòng liên hệ Quản trị viên.';
+  }
+  return 'Đăng nhập mạng xã hội thất bại. Vui lòng thử lại hoặc dùng Email/Mật khẩu.';
+}
+
+export function LoginPage({ initialMode = 'LOGIN' }: { initialMode?: 'LOGIN' | 'REGISTER' }) {
   const { login, register } = useAuth();
   const { provinces, districts, wards } = useLocationArea();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [mode, setMode] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
+  const [mode, setMode] = useState<'LOGIN' | 'REGISTER'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -21,8 +40,19 @@ export function LoginPage() {
   const [districtId, setDistrictId] = useState(1);
   const [wardId, setWardId] = useState(1);
   const [addressDetail, setAddressDetail] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() =>
+    getOAuthErrorMessage(searchParams.get('error'), searchParams.get('provider'))
+  );
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
+
+  useEffect(() => {
+    const errMsg = getOAuthErrorMessage(searchParams.get('error'), searchParams.get('provider'));
+    if (errMsg) setError(errMsg);
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -326,7 +356,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold py-2.5 rounded text-sm transition cursor-pointer disabled:opacity-60"
+                className="w-full min-h-[44px] bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold py-2.5 rounded text-sm transition cursor-pointer disabled:opacity-60"
               >
                 {submitting
                   ? 'Đang xử lý...'
@@ -335,6 +365,50 @@ export function LoginPage() {
                     : 'ĐĂNG KÝ NGAY'}
               </button>
             </form>
+
+            {/* Social OAuth 2.0 Login / Register (Google & Facebook) */}
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-gray-200" />
+              <span className="text-xs text-gray-500 font-medium">Hoặc tiếp tục với</span>
+              <div className="h-px flex-1 bg-gray-200" />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <a
+                href="/api/auth/google"
+                className="min-h-[44px] w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 font-bold text-xs sm:text-sm transition shadow-xs"
+              >
+                <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.86z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.29v3.1A12 12 0 0 0 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.1z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.1C6.23 6.87 8.88 4.76 12 4.76z"
+                  />
+                </svg>
+                <span>Tiếp tục với Google</span>
+              </a>
+
+              <a
+                href="/api/auth/facebook"
+                className="min-h-[44px] w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg bg-[#1877F2] hover:bg-[#1565d8] text-white font-bold text-xs sm:text-sm transition shadow-xs"
+              >
+                <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073c0 6.026 4.388 11.022 10.125 11.927v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.514c-1.491 0-1.956.93-1.956 1.886v2.268h3.328l-.532 3.49h-2.796V24C19.612 23.095 24 18.099 24 12.073z" />
+                </svg>
+                <span>Tiếp tục với Facebook</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>

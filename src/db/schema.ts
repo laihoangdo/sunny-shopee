@@ -41,7 +41,7 @@ export const users = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     email: text('email').notNull().unique(),
-    passwordHash: text('password_hash').notNull(),
+    passwordHash: text('password_hash'),
     fullName: text('full_name').notNull(),
     phone: text('phone'),
     avatarUrl: text('avatar_url'),
@@ -56,6 +56,12 @@ export const users = sqliteTable(
     birthday: text('birthday').default(''),
     latitude: real('latitude'),
     longitude: real('longitude'),
+    authProvider: text('auth_provider', { enum: ['LOCAL', 'GOOGLE', 'FACEBOOK'] })
+      .notNull()
+      .default('LOCAL'),
+    googleId: text('google_id').unique(),
+    facebookId: text('facebook_id').unique(),
+    emailVerified: integer('email_verified').notNull().default(0),
     loyaltyPoints: integer('loyalty_points').notNull().default(0),
     checkinStreak: integer('checkin_streak').notNull().default(0),
     lastCheckinAt: integer('last_checkin_at'),

@@ -4,6 +4,7 @@ import { and, eq, gt, lt } from 'drizzle-orm';
 import type { AppEnv, Bindings } from './types';
 import { attachUser } from './api/middleware';
 import auth from './api/auth';
+import oauth from './api/routes/oauth';
 import locations from './api/locations';
 import marketplace from './api/marketplace';
 import cart from './api/cart';
@@ -44,6 +45,7 @@ app.get('/api/health', (c) =>
 );
 
 app.route('/api/auth', auth);
+app.route('/api/auth', oauth);
 app.route('/api/locations', locations);
 app.route('/api/marketplace', marketplace);
 app.route('/api/cart', cart);

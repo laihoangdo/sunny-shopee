@@ -39,6 +39,7 @@ export function App() {
                 <Routes>
                   {/* Public & Buyer Routes */}
                   <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<LoginPage initialMode="REGISTER" />} />
                   <Route path="/shopee-oauth-demo" element={<ShopeeOAuthConsentPage />} />
                 <Route path="/" element={<HomePage />} />
                 <Route path="/product/:id" element={<ProductDetailPage />} />

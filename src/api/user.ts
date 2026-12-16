@@ -79,6 +79,12 @@ userApi.get('/summary', async (c) => {
           longitude: u.longitude,
           loyaltyPoints: u.loyaltyPoints,
           checkinStreak: u.checkinStreak,
+          authProvider: u.authProvider,
+          googleId: u.googleId,
+          facebookId: u.facebookId,
+          emailVerified: u.emailVerified,
+          hasPassword: Boolean(u.passwordHash && u.passwordHash.trim()),
+          has_password: Boolean(u.passwordHash && u.passwordHash.trim()),
         }
       : null,
     orderCounts: counts,
@@ -110,6 +116,12 @@ userApi.get('/profile', async (c) => {
       latitude: u.latitude,
       longitude: u.longitude,
       loyaltyPoints: u.loyaltyPoints,
+      authProvider: u.authProvider,
+      googleId: u.googleId,
+      facebookId: u.facebookId,
+      emailVerified: u.emailVerified,
+      hasPassword: Boolean(u.passwordHash && u.passwordHash.trim()),
+      has_password: Boolean(u.passwordHash && u.passwordHash.trim()),
     },
   });
 });
@@ -154,10 +166,10 @@ userApi.put('/profile', async (c) => {
 userApi.post('/change-password', async (c) => {
   const user = c.get('user')!;
   const { currentPassword, newPassword } = await c.req.json<{
-    currentPassword: string;
+    currentPassword?: string;
     newPassword: string;
   }>();
-  if (!currentPassword || !newPassword || newPassword.length < 6) {
+  if (!newPassword || newPassword.length < 6) {
     return c.json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự' }, 400);
   }
 
@@ -165,12 +177,19 @@ userApi.post('/change-password', async (c) => {
   const [u] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
   if (!u) return c.json({ error: 'Không tìm thấy tài khoản' }, 404);
 
-  const valid = await verifyPassword(currentPassword, u.passwordHash);
-  if (!valid) return c.json({ error: 'Mật khẩu hiện tại không chính xác' }, 400);
+  // Social accounts without an existing password can create one without currentPassword
+  const hasExistingPassword = Boolean(u.passwordHash && u.passwordHash.trim());
+  if (hasExistingPassword) {
+    if (!currentPassword) {
+      return c.json({ error: 'Vui lòng nhập mật khẩu hiện tại' }, 400);
+    }
+    const valid = await verifyPassword(currentPassword, u.passwordHash!);
+    if (!valid) return c.json({ error: 'Mật khẩu hiện tại không chính xác' }, 400);
+  }
 
   const newHash = await hashPassword(newPassword);
   await db.update(users).set({ passwordHash: newHash }).where(eq(users.id, user.id));
-  return c.json({ ok: true });
+  return c.json({ ok: true, createdFirstPassword: !hasExistingPassword });
 });
 
 // 3. ADDRESS BOOK (SỔ ĐỊA CHỈ NHẬN HÀNG 3 CẤP + GPS)

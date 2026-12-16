@@ -76,6 +76,11 @@ export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
     shopId,
     partnerId,
     staffPermissions,
+    authProvider: userRow.authProvider,
+    googleId: userRow.googleId,
+    facebookId: userRow.facebookId,
+    emailVerified: userRow.emailVerified,
+    hasPassword: Boolean(userRow.passwordHash && userRow.passwordHash.trim()),
   });
 
   return next();

@@ -35,6 +35,16 @@ auth.post('/login', async (c) => {
     return c.json({ error: 'Tài khoản của bạn đang bị khóa. Vui lòng liên hệ Admin.' }, 403);
   }
 
+  if (!userRow.passwordHash || !userRow.passwordHash.trim()) {
+    return c.json(
+      {
+        error:
+          'Tài khoản này đăng nhập bằng Google/Facebook và chưa có mật khẩu. Vui lòng chọn "Tiếp tục với Google/Facebook" hoặc tạo mật khẩu trong Hồ sơ cá nhân!',
+      },
+      401
+    );
+  }
+
   const valid = await verifyPassword(password, userRow.passwordHash);
   if (!valid) {
     return c.json({ error: 'Email hoặc mật khẩu không chính xác' }, 401);

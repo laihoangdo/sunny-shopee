@@ -1,0 +1,16 @@
+# Local Cloudflare Workers secrets (copy this file to .dev.vars for `wrangler dev`)
+# Never commit .dev.vars to Git!
+
+APP_URL="http://localhost:5173"
+JWT_SECRET="dev-jwt-secret-change-in-production"
+PAYMENT_WEBHOOK_SECRET="choxa-sepay-webhook-secret-2026"
+
+# Google OAuth 2.0 (Google Cloud Console -> APIs & Services -> Credentials)
+# Authorized Redirect URI: http://localhost:5173/api/auth/google/callback
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+
+# Facebook OAuth 2.0 (Meta for Developers -> Facebook Login -> Settings)
+# Valid OAuth Redirect URI: http://localhost:5173/api/auth/facebook/callback
+FACEBOOK_APP_ID=""
+FACEBOOK_APP_SECRET=""

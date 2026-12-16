@@ -183,12 +183,21 @@ export function AccountPage() {
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/api/user/change-password', {
-        method: 'POST',
-        body: JSON.stringify(pwdForm),
-      });
+      const res = await apiFetch<{ ok: boolean; createdFirstPassword?: boolean }>(
+        '/api/user/change-password',
+        {
+          method: 'POST',
+          body: JSON.stringify(pwdForm),
+        }
+      );
       setPwdForm({ currentPassword: '', newPassword: '' });
-      alert('Đổi mật khẩu thành công!');
+      await loadSummary();
+      await refreshUser();
+      alert(
+        res.createdFirstPassword
+          ? 'Đã tạo mật khẩu đăng nhập thành công! Bạn có thể dùng Email + Mật khẩu hoặc Google/Facebook.'
+          : 'Đổi mật khẩu thành công!'
+      );
     } catch (err: any) {
       alert(err?.message || 'Lỗi đổi mật khẩu');
     }
@@ -262,10 +271,47 @@ export function AccountPage() {
   const renderSectionContent = (activeSec: AccountSection) => {
     // 1. PROFILE
     if (activeSec === 'profile' && profileForm) {
+      const hasPassword = profileForm.hasPassword !== false && profileForm.has_password !== false;
+      const isSocialAccount =
+        profileForm.authProvider === 'GOOGLE' ||
+        profileForm.authProvider === 'FACEBOOK' ||
+        Boolean(profileForm.googleId) ||
+        Boolean(profileForm.facebookId);
+      const missingContactOrAddr =
+        !profileForm.phone?.trim() || !profileForm.addressDetail?.trim();
+
       return (
         <div className="space-y-5">
+          {isSocialAccount && missingContactOrAddr && (
+            <div className="bg-orange-50 border border-orange-300 rounded-xl p-3.5 text-xs text-[#c23b1e] font-semibold flex items-start gap-2">
+              <span className="text-base leading-none">⚠️</span>
+              <span>
+                Vui lòng cập nhật <strong>Số điện thoại</strong> &amp; <strong>Địa chỉ Xã/Huyện</strong> để đặt hàng nhanh hơn!
+              </span>
+            </div>
+          )}
+
           <form onSubmit={handleSaveProfile} className="bg-white rounded-xl shadow-xs p-4 sm:p-6 space-y-4">
-            <h2 className="font-bold text-base border-b pb-2.5">Hồ Sơ Cá Nhân</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+              <h2 className="font-bold text-base">Hồ Sơ Cá Nhân</h2>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(profileForm.googleId || profileForm.authProvider === 'GOOGLE') && (
+                  <span className="inline-flex items-center gap-1 bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                    ✓ Đã liên kết Google
+                  </span>
+                )}
+                {(profileForm.facebookId || profileForm.authProvider === 'FACEBOOK') && (
+                  <span className="inline-flex items-center gap-1 bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                    ✓ Đã liên kết Facebook
+                  </span>
+                )}
+                {profileForm.emailVerified === 1 && (
+                  <span className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                    Email đã xác thực
+                  </span>
+                )}
+              </div>
+            </div>
             <div className="flex items-center gap-4">
               <div className="relative">
                 <img
@@ -378,6 +424,16 @@ export function AccountPage() {
               </select>
             </div>
 
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Địa chỉ chi tiết (Thôn / Xóm / Số nhà)</label>
+              <input
+                value={profileForm.addressDetail || ''}
+                onChange={(e) => setProfileForm({ ...profileForm, addressDetail: e.target.value })}
+                placeholder="VD: Số 12 Xóm 3, Thôn Đản Dị"
+                className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-sm mt-1"
+              />
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 p-3 rounded-lg">
               <div className="text-xs text-emerald-900">
                 <strong>📍 Tọa độ GPS mặc định:</strong>{' '}
@@ -415,21 +471,33 @@ export function AccountPage() {
           {/* Theme Light/Dark Selector */}
           <ThemeModeSelector />
 
-          {/* Change Password */}
+          {/* Change Password / Create First Password for Social Accounts */}
           <form onSubmit={handleChangePassword} className="bg-white rounded-xl shadow-xs p-4 sm:p-6 space-y-3">
-            <h3 className="font-bold text-sm">Đổi Mật Khẩu An Toàn</h3>
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <h3 className="font-bold text-sm">
+                {hasPassword ? 'Đổi Mật Khẩu An Toàn' : 'Tạo Mật Khẩu Đăng Nhập'}
+              </h3>
+              {!hasPassword && (
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Tài khoản của bạn đăng nhập bằng mạng xã hội nên chưa có mật khẩu. Tạo mật khẩu mới để có thể đăng nhập thêm bằng Email.
+                </p>
+              )}
+            </div>
+            <div className={`grid gap-3 ${hasPassword ? 'sm:grid-cols-2' : 'sm:grid-cols-1'}`}>
+              {hasPassword && (
+                <input
+                  type="password"
+                  required
+                  value={pwdForm.currentPassword}
+                  onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
+                  placeholder="Mật khẩu hiện tại"
+                  className="min-h-[44px] border rounded-lg px-3 py-2 text-sm"
+                />
+              )}
               <input
                 type="password"
                 required
-                value={pwdForm.currentPassword}
-                onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
-                placeholder="Mật khẩu hiện tại"
-                className="min-h-[44px] border rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                type="password"
-                required
+                minLength={6}
                 value={pwdForm.newPassword}
                 onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
                 placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
@@ -440,7 +508,7 @@ export function AccountPage() {
               type="submit"
               className="min-h-[42px] border border-[#ee4d2d] text-[#ee4d2d] px-5 py-2 rounded-lg text-xs font-bold cursor-pointer"
             >
-              Cập Nhật Mật Khẩu
+              {hasPassword ? 'Cập Nhật Mật Khẩu' : 'Tạo Mật Khẩu Ngay'}
             </button>
           </form>
         </div>
